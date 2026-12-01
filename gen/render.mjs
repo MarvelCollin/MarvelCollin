@@ -1734,7 +1734,7 @@ function visits() {
     const b = box(i)
     r.rect(b.x, b.y, 8, 12, '#0c0a22').frame(b.x, b.y, 8, 12, '#3a3060')
     if (i < digits.length - 1) r.text(digits[i], b.x + 2, b.y + 3, '#fff4d6', F5, 1)
-    r.rect(b.x + 1, b.y + 6, 6, 1, '#00000080')
+    r.set(b.x, b.y + 6, '#7a6ab8').set(b.x + 7, b.y + 6, '#7a6ab8')
   }
   const last = box(digits.length - 1)
   const cur = digits[digits.length - 1]
@@ -1742,7 +1742,7 @@ function visits() {
   const roll = L().text(prev, last.x + 2, last.y + 3, '#fff4d6', F5, 1).text(cur, last.x + 2, last.y + 15, C.gold, F5, 1)
   const defs = `<clipPath id="vclip"><rect x="${last.x + 1}" y="${last.y + 1}" width="6" height="10"/></clipPath>`
   const css = '.roll{animation:roll .6s steps(6) .6s both}@keyframes roll{from{transform:translateY(0)}to{transform:translateY(-12px)}}'
-  const body = compose([r.svg()], W, H) + `<g clip-path="url(#vclip)"><g class="roll">${roll.svg()}</g></g>` + L().rect(last.x + 1, last.y + 6, 6, 1, '#00000080').svg()
+  const body = compose([r.svg()], W, H) + `<g clip-path="url(#vclip)"><g class="roll">${roll.svg()}</g></g>`
   return doc(W, H, 4, n === null ? 'Profile visitors' : `${n.toLocaleString('en-US')} profile visitors`, defs, css, body)
 }
 
