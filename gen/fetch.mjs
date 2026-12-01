@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 const login = 'MarvelCollin'
 const query = `query($login:String!,$after:String){user(login:$login){
   followers{totalCount}
-  contributionsCollection{totalCommitContributions restrictedContributionsCount totalPullRequestReviewContributions contributionCalendar{totalContributions}}
+  contributionsCollection{totalCommitContributions restrictedContributionsCount totalPullRequestReviewContributions contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}}
   pullRequests(first:1){totalCount}
   openIssues:issues(states:OPEN){totalCount}
   closedIssues:issues(states:CLOSED){totalCount}
@@ -48,6 +48,7 @@ export async function fetchData(token) {
     issues: user.openIssues.totalCount + user.closedIssues.totalCount,
     reviews: user.contributionsCollection.totalPullRequestReviewContributions,
     contributedTo: user.repositoriesContributedTo.totalCount,
+    daily: user.contributionsCollection.contributionCalendar.weeks.flatMap(w => w.contributionDays).slice(-31).map(d => [d.date, d.contributionCount]),
     repoStars: Object.fromEntries(repos.map(r => [r.name, r.stargazerCount])),
     updated: new Date().toISOString().slice(0, 10),
   }

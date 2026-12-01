@@ -1056,7 +1056,7 @@ export function githubRank({ commits = 0, prs = 0, issues = 0, reviews = 0, star
 }
 
 function stats() {
-  const W = 240, H = 76
+  const W = 240, H = 70
   const r = L()
   r.rect(1, 0, W - 2, H, C.ink).rect(0, 1, W, H - 2, C.ink)
   r.rect(2, 1, W - 4, H - 2, '#cbb8ff').rect(1, 2, W - 2, H - 4, '#cbb8ff')
@@ -1070,7 +1070,6 @@ function stats() {
     ['COMMITS (LAST YEAR)', data.commits],
     ['PULL REQUESTS', data.prs],
     ['ISSUES', data.issues],
-    ['CODE REVIEWS', data.reviews],
     ['CONTRIBUTED TO', data.contributedTo],
     ['FOLLOWERS', data.followers],
   ]
@@ -1084,7 +1083,7 @@ function stats() {
     r.text(v, vx, y, C.teal)
   })
   const { level, percentile } = githubRank(data)
-  const cx = 194, cy = 38, R0 = 17, R1 = 20
+  const cx = 194, cy = 33, R0 = 17, R1 = 20
   const lit = Math.max(0, Math.min(1, (100 - percentile) / 100))
   const ring = Array.from({ length: 10 }, () => L())
   for (let y = -R1; y <= R1; y++) for (let x = -R1; x <= R1; x++) {
@@ -1105,7 +1104,63 @@ function stats() {
     `.lv{animation:lv 4s steps(1) 1.8s infinite both}@keyframes lv{0%{opacity:1}2%{opacity:.2}4%{opacity:1}6%{opacity:.2}8%{opacity:1}}`,
   ].join('\n')
   const body = r.svg() + ring.map((l, k) => l.svg(`class="rg${k}"`)).join('') + `<g class="lv"><g filter="url(#glow)" opacity=".8">${letter.svg()}</g>${letter.svg()}</g>`
-  return doc(W, H, 4, `GitHub rank ${level} (top ${Math.round(percentile)}%): ${fmt(data.stars)} stars, ${fmt(data.commits)} commits in the last year, ${fmt(data.prs)} pull requests, ${fmt(data.issues)} issues, ${fmt(data.reviews)} reviews, contributed to ${fmt(data.contributedTo)} repos, ${fmt(data.followers)} followers.`, defs, css, body)
+  return doc(W, H, 4, `GitHub rank ${level} (top ${Math.round(percentile)}%): ${fmt(data.stars)} stars, ${fmt(data.commits)} commits in the last year, ${fmt(data.prs)} pull requests, ${fmt(data.issues)} issues, contributed to ${fmt(data.contributedTo)} repos, ${fmt(data.followers)} followers.`, defs, css, body)
+}
+
+function graph() {
+  const W = 240, H = 92
+  const r = L()
+  r.rect(1, 0, W - 2, H, C.ink).rect(0, 1, W, H - 2, C.ink)
+  r.rect(2, 1, W - 4, H - 2, '#cbb8ff').rect(1, 2, W - 2, H - 4, '#cbb8ff')
+  r.rect(3, 3, W - 6, H - 6, '#5a4a9a')
+  r.rect(4, 4, W - 8, H - 8, (x, y) => (y % 2 === 0 ? '#120f2b' : '#151233'))
+  const title = 'CONTRIBUTIONS · LAST 31 DAYS'
+  r.text(title, 10, 8, C.gold)
+  r.rect(10, 15, tw(title), 1, '#5a4a9a')
+  const days = data.daily?.length ? data.daily : Array.from({ length: 31 }, () => ['', 0])
+  const peak = Math.max(1, ...days.map(([, c]) => c))
+  const step = peak > 100 ? 50 : peak > 40 ? 20 : peak > 20 ? 10 : 5
+  const top = Math.ceil(peak / step) * step
+  const box = { x: 26, y: 22, w: 204, h: 48 }
+  const bottom = box.y + box.h
+  for (let k = 0; k <= 4; k++) {
+    const v = Math.round((top * k) / 4)
+    const y = bottom - Math.round((box.h * k) / 4)
+    for (let x = box.x; x < box.x + box.w; x += 2) r.set(x, y, k === 0 ? '#5a4a9a' : '#2a2350')
+    const label = `${v}`
+    r.text(label, box.x - 3 - tw(label), y - 2, C.dim)
+  }
+  const pts = days.map(([, c], i) => [box.x + Math.round((i * (box.w - 1)) / (days.length - 1)), bottom - Math.round((c / top) * box.h)])
+  const area = L(), line = L(), dots = L()
+  const colTop = new Map()
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]
+    for (let x = x0; x <= x1; x++) colTop.set(x, Math.min(colTop.get(x) ?? Infinity, Math.round(y0 + ((y1 - y0) * (x - x0)) / Math.max(1, x1 - x0))))
+    line.line(x0, y0, x1, y1, C.pink).line(x0, y0 - 1, x1, y1 - 1, '#ff9cc8')
+  }
+  for (const [x, yTop] of colTop) for (let y = yTop + 1; y < bottom; y++) if (dith(x, y, 0.3 - ((y - yTop) / box.h) * 0.2)) area.set(x, y, '#ff5fa2')
+  pts.forEach(([x, y]) => dots.rect(x - 1, y - 1, 3, 3, C.gold).set(x, y, '#fff4d6'))
+  days.forEach(([date], i) => {
+    if (!date || (i % 5 !== 0 && i !== days.length - 1)) return
+    const label = String(Number(date.slice(8, 10)))
+    const x = pts[i][0] - Math.floor(tw(label) / 2)
+    r.text(label, x, bottom + 4, C.dim).set(pts[i][0], bottom + 1, '#5a4a9a').set(pts[i][0], bottom + 2, '#5a4a9a')
+  })
+  const total = days.reduce((n, [, c]) => n + c, 0).toLocaleString('en-US')
+  r.text(`${total} TOTAL`, W - 10 - tw(`${total} TOTAL`), 8, C.teal)
+  const [lx, ly] = pts[pts.length - 1]
+  const ping = L().rect(lx - 2, ly - 2, 5, 1, '#ffd166').rect(lx - 2, ly + 2, 5, 1, '#ffd166').rect(lx - 2, ly - 2, 1, 5, '#ffd166').rect(lx + 2, ly - 2, 1, 5, '#ffd166')
+  const CYCLE = 20
+  const segs = pts.map(() => L())
+  const segOf = x => { let k = 0; while (k < pts.length - 1 && x > pts[k][0]) k++; return k }
+  for (const layer of [area, line, dots]) for (const [y, row] of layer.rows) for (const [x, c] of row) segs[segOf(x)].set(x, y, c)
+  const css = [
+    ...segs.map((_, k) => { const a = (((0.4 + k * 0.07) / CYCLE) * 100).toFixed(2); return `.s${k}{animation:s${k} ${CYCLE}s steps(1) infinite}@keyframes s${k}{0%{opacity:0}${a}%{opacity:1}97%{opacity:1}}` }),
+    `.ping{animation:ping 1.2s steps(1) infinite}@keyframes ping{0%{opacity:1}50%{opacity:0}}`,
+  ].join('')
+  const body = r.svg() + segs.map((l, k) => l.svg(`class="s${k}"`)).join('') + ping.svg('class="ping"')
+  const defs = ''
+  return doc(W, H, 4, `Pixel line graph of my GitHub contributions over the last 31 days, ${total} in total.`, defs, css, body)
 }
 
 const MAKERS = {
@@ -1113,6 +1168,7 @@ const MAKERS = {
   'tower.svg': scene => tower(scene),
   'about.svg': () => about(),
   'stats.svg': () => stats(),
+  'graph.svg': () => graph(),
   'btn-portfolio.svg': () => button('PORTFOLIO', ICONS.globe, '#ffc65c', '#c98a2a'),
   'btn-linkedin.svg': () => button('LINKEDIN', ICONS.linkedin, '#5fe3c8', '#2fa892'),
   'btn-email.svg': () => button('EMAIL', ICONS.mail, '#ff8fb8', '#c95a86'),
@@ -1120,7 +1176,7 @@ const MAKERS = {
 }
 
 export const NAMES = Object.keys(MAKERS)
-export const LIVE = new Set(['tower.svg', 'stats.svg', ...NAMES.filter(n => n.startsWith('card-'))])
+export const LIVE = new Set(['tower.svg', 'stats.svg', 'graph.svg', ...NAMES.filter(n => n.startsWith('card-'))])
 
 export function render(name, d, scene = sceneAt()) {
   const make = MAKERS[name]
