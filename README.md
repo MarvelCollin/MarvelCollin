@@ -15,4 +15,6 @@
 <a href="https://github.com/MarvelCollin/MisVord"><img src="https://marvelcollin-readme.vercel.app/api/card-misvord.svg" width="49%" alt="MisVord: Discord-style chat on a homemade PHP framework" /></a>
 <a href="https://github.com/MarvelCollin/MetalVlug"><img src="https://marvelcollin-readme.vercel.app/api/card-metalvlug.svg" width="49%" alt="MetalVlug: run and gun arcade shooter in the browser" /></a>
 
+<img src="https://github-readme-activity-graph-pink.vercel.app/graph?username=MarvelCollin&bg_color=151233&color=a597cf&title_color=ffd166&line=ff5fa2&point=ffd166&area=true&area_color=ff5fa2&hide_border=true&radius=0&custom_title=CONTRIBUTIONS%20IN%20THE%20LAST%2031%20DAYS" width="98%" alt="Line graph of my GitHub contributions in the last 31 days" />
+
 </div>
