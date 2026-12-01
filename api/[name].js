@@ -10,7 +10,7 @@ let cached = null
 async function liveData() {
   if (cached && Date.now() - cached.at < TTL) return cached
   try {
-    cached = { data: await fetchData(process.env.GH_TOKEN), at: Date.now(), live: true }
+    cached = { data: await fetchData(process.env.GH_TOKEN || process.env.PAT_1), at: Date.now(), live: true }
   } catch (err) {
     console.error('github fetch failed:', err.message)
     cached = { data: cached?.data ?? fallback, at: Date.now() - TTL + 60_000, live: false }
