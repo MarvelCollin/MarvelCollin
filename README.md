@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://marvelcollin.com"><img src="https://marvelcollin-readme.vercel.app/api/tower.svg?v=3" width="100%" alt="Pixel art building that follows Jakarta time and weather. A neon sign on the roof reads Marvel Collin, marvelcollin.com. Inside: a desk with a sleeping cat, a server room with the tech stack and live GitHub stats, and an arcade." /></a>
+<a href="https://marvelcollin.com"><img src="https://marvelcollin-readme.vercel.app/api/tower.svg?v=4" width="100%" alt="Pixel art building that follows Jakarta time and weather. A neon sign on the roof reads Marvel Collin, marvelcollin.com. Inside: a desk with a sleeping cat, a server room with the tech stack and live GitHub stats, and an arcade." /></a>
 
 <img src="https://marvelcollin-readme.vercel.app/api/about.svg?v=2" width="100%" alt="Hey, I'm Collin! Nice to meet you, let's connect! :3" />
 

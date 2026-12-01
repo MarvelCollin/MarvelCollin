@@ -185,7 +185,15 @@ export function sceneAt(date = new Date()) {
   const key = new Date(date.getTime() + 7 * 3600e3).toISOString().slice(0, 13)
   let seed = 0
   for (const ch of key) seed = (seed * 31 + ch.charCodeAt(0)) | 0
-  return { phase, rain: rng(seed)() < 0.3 }
+  const jk = new Date(date.getTime() + 7 * 3600e3)
+  const m = jk.getUTCMonth() + 1, d = jk.getUTCDate(), dow = jk.getUTCDay()
+  const lunar = ['2027-02-06', '2028-01-26', '2029-02-13', '2030-02-03', '2031-01-23'].some(day => Math.abs(jk - new Date(`${day}T00:00:00Z`)) <= 3 * 864e5)
+  const event = (m === 12 && d === 31 && h >= 18) || (m === 1 && d === 1) ? 'newyear'
+    : m === 12 ? 'christmas'
+    : m === 10 && d >= 24 ? 'halloween'
+    : m === 2 && d >= 10 && d <= 14 ? 'valentine'
+    : lunar ? 'lunar' : null
+  return { phase, rain: rng(seed)() < 0.3, weekend: dow === 0 || dow === 6, event }
 }
 
 const CURSOR = [
@@ -228,6 +236,7 @@ function walkerSvg(dir, y) {
 function tower(scene = { phase: 'night', rain: false }) {
   const P = PALETTES[scene.phase]
   const wet = scene.rain
+  const late = []
   const W = 240, H = 312
   const R = rng(11)
   const ri = (a, b) => a + Math.floor(R() * (b - a + 1))
@@ -493,7 +502,7 @@ function tower(scene = { phase: 'night', rain: false }) {
   body.push(`<g class="beacon"><g filter="url(#glow)">${beacon.svg()}</g>${beacon.svg()}</g>`)
   css.push('.beacon{animation:beacon 1.6s steps(1) infinite}@keyframes beacon{0%{opacity:1}50%{opacity:.1}}')
 
-  const cat = { x: 60, y: 92 }
+  const cat = { x: 35, y: 92 }
   const catPal = { k: '#0a0816', e: '#c6f56a' }
   const catBody = L().sprite(cat.x, cat.y, [
     '.k...k..',
@@ -712,10 +721,34 @@ function tower(scene = { phase: 'night', rain: false }) {
       '..pp.pp....',
       '.kkk.kkk...',
     ], me)
+    const coffeeB = L().sprite(151, y0 + 34, [
+      '..hhhh.....',
+      '.hhhhhh....',
+      '.hhhhss....',
+      '.hhhses....',
+      '..hssss....',
+      '...ss......',
+      '..bbbbb....',
+      '.bbbbbbmm..',
+      '.bbbbbsmW..',
+      '.bbbbbbmm..',
+      '.Bbbbbb....',
+      '.bbbbbb....',
+      '..bbbb.....',
+      '..pppp.....',
+      '..pppp.....',
+      '..pp.pp....',
+      '..pp.pp....',
+      '..pp.pp....',
+      '..pp.pp....',
+      '..pp.pp....',
+      '..pp.pp....',
+      '.kkk.kkk...',
+    ], me)
     const cupSteam = [L(), L(), L()]
-    cupSteam[0].set(158, y0 + 33, '#a99ec8').set(159, y0 + 31, '#8c82b0')
-    cupSteam[1].set(159, y0 + 33, '#a99ec8').set(158, y0 + 31, '#8c82b0').set(159, y0 + 29, '#6d6494')
-    cupSteam[2].set(160, y0 + 32, '#a99ec8').set(159, y0 + 30, '#8c82b0').set(158, y0 + 28, '#6d6494')
+    cupSteam[0].set(158, y0 + 40, '#a99ec8').set(159, y0 + 38, '#8c82b0')
+    cupSteam[1].set(159, y0 + 40, '#a99ec8').set(158, y0 + 38, '#8c82b0').set(159, y0 + 36, '#6d6494')
+    cupSteam[2].set(160, y0 + 39, '#a99ec8').set(159, y0 + 37, '#8c82b0').set(158, y0 + 35, '#6d6494')
     const sz = [L().text('Z', bed.x + 9, y0 + 34, '#c9c3e6'), L().text('Z', bed.x + 13, y0 + 30, '#8f86cf')]
     const mugL = L().sprite(74, desk.y - 5, ['wwww.', 'wwwww', 'wwww.w', 'wwww.', '.ww..'].map(s => s.slice(0, 6)), { w: '#e8e0f4' })
     const blanket = L()
@@ -723,29 +756,30 @@ function tower(scene = { phase: 'night', rain: false }) {
     const sleepHead = L().sprite(bed.x + 5, bed.y - 3, ['.hhhh.', 'hhhhhh', 'hhsssh', 'hssss.'], me).rect(bed.x + 10, bed.y + 1, 2, 1, me.s)
     const actLayers = [
       `<g class="act1">${reading.svg()}${page.svg('class="pg"')}</g>`,
-      `<g class="act2">${coffee.svg()}${cupSteam[0].svg('class="s3a"')}${cupSteam[1].svg('class="s3b"')}${cupSteam[2].svg('class="s3c"')}</g>`,
+      `<g class="act2"><g class="sipA">${coffee.svg()}</g><g class="sipB">${coffeeB.svg()}${cupSteam[0].svg('class="s3a"')}${cupSteam[1].svg('class="s3b"')}${cupSteam[2].svg('class="s3c"')}</g></g>`,
       `<g class="act3">${sleepHead.svg()}<g class="breath">${blanket.svg()}</g>${sz[0].svg('class="z1"')}${sz[1].svg('class="z2"')}</g>`,
-      `<g class="walk"><g class="wl">${walkerSvg('L', y0 + 34)}</g><g class="wr">${walkerSvg('R', y0 + 34)}</g></g>`,
     ]
-    const T40 = s => +((s / 40) * 100).toFixed(2)
-    const X = { desk: 102, bed: 34, cup: 151, door: 176, car: 200 }
+    const T40 = s => +((s / 48) * 100).toFixed(2)
+    const X = { desk: 104, bed: 39, cup: 151, door: 176, car: 200 }
     const st = (a, b) => `animation-timing-function:steps(${Math.max(1, Math.round(Math.abs(a - b) / 2))})`
     const walkPath = [
       [0, X.desk], [T40(4), X.desk, X.bed], [T40(5), X.bed], [T40(9), X.bed, X.cup], [T40(10.4), X.cup], [T40(14), X.cup, X.bed], [T40(15.4), X.bed],
-      [T40(19), X.bed, X.door], [T40(20.5), X.door, X.car], [T40(21.5), X.car], [T40(35.1), X.car, X.desk], [T40(36.5), X.desk], [100, X.desk],
+      [T40(19), X.bed, X.door], [T40(20.8), X.door, X.car], [T40(21.5), X.car], [T40(41.5), X.car, X.desk], [T40(42.9), X.desk], [100, X.desk],
     ]
-    css.push(`.act0{animation:act0 40s steps(1) infinite}@keyframes act0{0%{opacity:1}${T40(4)}%{opacity:0}${T40(36.5)}%{opacity:1}}
-.act1{opacity:0;animation:act1 40s steps(1) infinite}@keyframes act1{0%{opacity:0}${T40(5)}%{opacity:1}${T40(9)}%{opacity:0}}
-.act2{opacity:0;animation:act2 40s steps(1) infinite}@keyframes act2{0%{opacity:0}${T40(10.4)}%{opacity:1}${T40(14)}%{opacity:0}}
-.act3{opacity:0;animation:act3 40s steps(1) infinite}@keyframes act3{0%{opacity:0}${T40(15.4)}%{opacity:1}${T40(19)}%{opacity:0}}
-.mugdesk{animation:mugdesk 40s steps(1) infinite}@keyframes mugdesk{0%{opacity:1}${T40(10.4)}%{opacity:0}${T40(14)}%{opacity:1}}
-.walk{animation:walk 40s infinite}
+    css.push(`.act0{animation:act0 48s steps(1) infinite}@keyframes act0{0%{opacity:1}${T40(4)}%{opacity:0}${T40(42.9)}%{opacity:1}}
+.act1{opacity:0;animation:act1 48s steps(1) infinite}@keyframes act1{0%{opacity:0}${T40(5)}%{opacity:1}${T40(9)}%{opacity:0}}
+.act2{opacity:0;animation:act2 48s steps(1) infinite}@keyframes act2{0%{opacity:0}${T40(10.4)}%{opacity:1}${T40(14)}%{opacity:0}}
+.act3{opacity:0;animation:act3 48s steps(1) infinite}@keyframes act3{0%{opacity:0}${T40(15.4)}%{opacity:1}${T40(19)}%{opacity:0}}
+.mugdesk{animation:mugdesk 48s steps(1) infinite}@keyframes mugdesk{0%{opacity:1}${T40(10.4)}%{opacity:0}${T40(14)}%{opacity:1}}
+.walk{animation:walk 48s infinite}
 @keyframes walk{${walkPath.map(([p, v, to]) => `${p}%{transform:translateX(${v}px)${to !== undefined ? `;${st(v, to)}` : ''}}`).join('')}}
-.wl{opacity:0;animation:wl 40s steps(1) infinite}@keyframes wl{0%{opacity:0}${T40(4)}%{opacity:1}${T40(5)}%{opacity:0}${T40(14)}%{opacity:1}${T40(15.4)}%{opacity:0}${T40(35.1)}%{opacity:1}${T40(36.5)}%{opacity:0}}
-.wr{opacity:0;animation:wr 40s steps(1) infinite}@keyframes wr{0%{opacity:0}${T40(9)}%{opacity:1}${T40(10.4)}%{opacity:0}${T40(19)}%{opacity:1}${T40(21.5)}%{opacity:0}}
+.wl{opacity:0;animation:wl 48s steps(1) infinite}@keyframes wl{0%{opacity:0}${T40(4)}%{opacity:1}${T40(5)}%{opacity:0}${T40(14)}%{opacity:1}${T40(15.4)}%{opacity:0}${T40(41.5)}%{opacity:1}${T40(42.9)}%{opacity:0}}
+.wr{opacity:0;animation:wr 48s steps(1) infinite}@keyframes wr{0%{opacity:0}${T40(9)}%{opacity:1}${T40(10.4)}%{opacity:0}${T40(19)}%{opacity:1}${T40(21.5)}%{opacity:0}}
 .wa{animation:tg .3s steps(1) infinite}.wb{animation:tg .3s steps(1) -.15s infinite}
 .breath{animation:breath 2.4s steps(1) infinite}@keyframes breath{0%{transform:translateY(0)}50%{transform:translateY(-1px)}}
-.pg{animation:bl .9s steps(1) infinite}`)
+.pg{animation:bl .9s steps(1) infinite}
+.sipA{animation:sipA 2.4s steps(1) infinite}@keyframes sipA{0%{opacity:1}40%{opacity:0}}
+.sipB{opacity:0;animation:sipB 2.4s steps(1) infinite}@keyframes sipB{0%{opacity:0}40%{opacity:1}}`)
     body.push(r.svg())
     if (wet) body.push(`<g clip-path="url(#winclip)"><g class="rain">${rain.svg()}</g></g>`)
     body.push(`<g clip-path="url(#scrclip)"><g class="code">${code.svg()}</g></g>`)
@@ -753,8 +787,24 @@ function tower(scene = { phase: 'night', rain: false }) {
     body.push(`<g clip-path="url(#shipclip)"><g class="ship">${shipFill.svg()}</g></g>`, shipDone.svg('class="shipok"'))
     css.push(`.ship{animation:ship 5s infinite}@keyframes ship{0%{transform:translateX(-10px);animation-timing-function:steps(10)}60%{transform:translateX(0)}100%{transform:translateX(0)}}
 .shipok{opacity:0;animation:shipok 5s steps(1) infinite}@keyframes shipok{0%{opacity:0}62%{opacity:1}72%{opacity:0}78%{opacity:1}}`)
+    if (scene.event === 'christmas') {
+      const tree = L().sprite(82, desk.y - 10, ['...y...', '...g...', '..ggg..', '..grg..', '.ggggg.', '.gbggg.', 'ggggrgg', '...t...', '..ttt..', '..ttt..'], { y: '#ffd166', g: '#3fa45a', r: '#ff4d5e', b: '#5ab8ff', t: '#8a5a3c' })
+      const twinkle = L().set(85, desk.y - 7, '#fff4d6').set(83, desk.y - 4, '#ffd166').set(87, desk.y - 4, '#fff4d6')
+      body.push(tree.svg(), twinkle.svg('class="xa"'))
+    }
+    if (data.latest) {
+      const words = String(data.latest).toUpperCase().split(/[-_.]/).filter(Boolean)
+      const full = String(data.latest).toUpperCase()
+      const repo = full.length <= 13 ? full : `${words.slice(0, -1).map(w => w[0]).join('')}-${words.at(-1)}`.slice(0, 15)
+      const bw = tw(`> ${repo}`) + 6, bx = 64, by = y0 + 13
+      const bubble = L().rect(bx + 1, by, bw - 2, 9, '#f4ecff').rect(bx, by + 1, bw, 7, '#f4ecff').text(`> ${repo}`, bx + 3, by + 2, '#1a1433')
+      bubble.rect(bx + bw - 10, by + 9, 2, 2, '#f4ecff').rect(bx + bw - 6, by + 12, 1, 1, '#f4ecff')
+      const caret = L().rect(bx + bw - 3, by + 2, 1, 5, '#1a1433')
+      body.push(`<g class="act0">${bubble.svg()}${caret.svg('class="pg"')}</g>`)
+    }
     body.push(`<g class="mugdesk">${mugL.svg()}${steam[0].svg('class="s3a"')}${steam[1].svg('class="s3b"')}${steam[2].svg('class="s3c"')}</g>`)
     body.push(`<g class="act0">${torso.svg()}<g class="bob">${head.svg()}</g></g>`, chair.svg(), ...actLayers)
+    late.push(`<g class="walk"><g class="wl">${walkerSvg('L', y0 + 34)}</g><g class="wr">${walkerSvg('R', y0 + 34)}</g></g>`)
     body.push(`<g class="patrol">${robot.svg()}</g>`)
     css.push(`.rain{animation:rain .7s steps(13) infinite}@keyframes rain{from{transform:translateY(0)}to{transform:translateY(26px)}}
 .code{animation:code 7s steps(16) infinite}@keyframes code{from{transform:translateY(0)}to{transform:translateY(-32px)}}
@@ -762,7 +812,7 @@ function tower(scene = { phase: 'night', rain: false }) {
 @keyframes f3{0%{opacity:1}33.3%{opacity:0}}
 .bob{animation:bob 1.1s steps(1) infinite}@keyframes bob{0%{transform:translateY(0)}50%{transform:translateY(1px)}}
 .patrol{animation:patrol 14s infinite}
-@keyframes patrol{0%{transform:translateX(0);animation-timing-function:steps(30)}40%{transform:translateX(30px)}50%{transform:translateX(30px);animation-timing-function:steps(30)}90%{transform:translateX(0)}100%{transform:translateX(0)}}`)
+@keyframes patrol{0%{transform:translateX(0);animation-timing-function:steps(20)}40%{transform:translateX(20px)}50%{transform:translateX(20px);animation-timing-function:steps(20)}90%{transform:translateX(0)}100%{transform:translateX(0)}}`)
   }
 
   {
@@ -776,7 +826,9 @@ function tower(scene = { phase: 'night', rain: false }) {
     r.rect(mq.x, mq.y, mq.w, mq.h, '#3b3e55').rect(mq.x + 1, mq.y + 1, mq.w - 2, mq.h - 2, '#120c0e')
     for (let y = mq.y + 2; y < mq.y + mq.h - 2; y++) for (let x = mq.x + 2; x < mq.x + mq.w - 2; x++) if ((x + y) % 2 === 0) r.set(x, y, '#2a1715')
     const fmt = n => n.toLocaleString('en-US')
-    const msg = `* ${fmt(data.contributions)} CONTRIBUTIONS IN THE LAST YEAR * ${data.repos} PUBLIC REPOS * ${data.stars} STARS * ${data.followers} FOLLOWERS * UPDATED ${data.updated} `
+    const greet = { christmas: '* MERRY CHRISTMAS ', newyear: '* HAPPY NEW YEAR ', halloween: '* HAPPY HALLOWEEN ', valentine: "* HAPPY VALENTINE'S DAY ", lunar: '* HAPPY LUNAR NEW YEAR ' }[scene.event] ?? ''
+    const latest = data.latest ? `* LATEST PUSH: ${String(data.latest).toUpperCase()} ` : ''
+    const msg = `${greet}${latest}* ${fmt(data.contributions)} CONTRIBUTIONS IN THE LAST YEAR * ${data.repos} PUBLIC REPOS * ${data.stars} STARS * ${data.followers} FOLLOWERS * UPDATED ${data.updated} `
     const msgW = msg.length * 4
     const led = L()
     for (let k = 0; k < 2 + Math.ceil(mq.w / msgW); k++) led.text(msg, mq.x + 2 + k * msgW, mq.y + 2, C.amber)
@@ -888,7 +940,7 @@ function tower(scene = { phase: 'night', rain: false }) {
     body.push(`<g class="shot">${bullet.svg()}</g>`, enemy.svg('class="hit"'))
     body.push(h.svg('class="press"'), heartArt.svg('class="heart"'))
     body.push(coin.svg('class="b2"'))
-    const T40b = s => +((s / 40) * 100).toFixed(2)
+    const T40b = s => +((s / 48) * 100).toFixed(2)
     const legs = ['..pppp.....', '..pppp.....', '..pp.pp....', '..pp.pp....', '..pp.pp....', '..pp.pp....', '..pp.pp....', '..pp.pp....', '.kkk.kkk...']
     const head = ['..hhhh.....', '.hhhhhh....', '.hhhhss....', '.hhhses....', '..hssss....', '...ss......']
     const idle = [...head, '..bbbb.....', '.bbbbbb....', '.bbbbbb....', '.bbbbbb....', '.Bbbbbb....', '.sbbbbb....', '..bbbb.....', ...legs]
@@ -901,18 +953,39 @@ function tower(scene = { phase: 'night', rain: false }) {
     const falling = L().rect(vend.x + 7, vend.y + 4, 2, 3, '#ff5f6d').rect(vend.x + 7, vend.y + 4, 2, 1, '#ffd0d4')
     const atSlot = L().rect(vend.x + 6, vend.y + 18, 3, 2, '#ff5f6d').rect(vend.x + 6, vend.y + 18, 3, 1, '#ffd0d4')
     defs.push(`<clipPath id="glassclip"><rect x="${vend.x + 2}" y="${vend.y + 3}" width="11" height="7"/></clipPath>`)
-    body.push(frames[0].svg('class="by0"'), frames[1].svg('class="by1"'), frames[2].svg('class="by2"'))
-    body.push(btnLit.svg('class="by1"'), `<g clip-path="url(#glassclip)"><g class="can">${falling.svg()}</g></g>`, atSlot.svg('class="slot"'))
-    body.push(`<g class="walk1"><g class="w1l">${walkerSvg('L', floorY - 22)}</g><g class="w1r">${walkerSvg('R', floorY - 22)}</g></g>`)
-    const W1 = { car: 200, vend: 160 }
-    css.push(`.by0{opacity:0;animation:by0 40s steps(1) infinite}@keyframes by0{0%{opacity:0}${T40b(27)}%{opacity:1}${T40b(29)}%{opacity:0}}
-.by1{opacity:0;animation:by1 40s steps(1) infinite}@keyframes by1{0%{opacity:0}${T40b(25.6)}%{opacity:1}${T40b(27)}%{opacity:0}}
-.by2{opacity:0;animation:by2 40s steps(1) infinite}@keyframes by2{0%{opacity:0}${T40b(29)}%{opacity:1}${T40b(31)}%{opacity:0}}
-.can{opacity:0;animation:can 40s infinite}@keyframes can{0%{opacity:0;transform:translateY(0)}${T40b(27)}%{opacity:1;transform:translateY(0);animation-timing-function:steps(3)}${T40b(28.4)}%{opacity:1;transform:translateY(3px)}${T40b(28.5)}%{opacity:0;transform:translateY(3px)}100%{opacity:0;transform:translateY(3px)}}
-.slot{opacity:0;animation:slot 40s steps(1) infinite}@keyframes slot{0%{opacity:0}${T40b(28.4)}%{opacity:1}${T40b(29)}%{opacity:0}}
-.walk1{animation:walk1 40s infinite}@keyframes walk1{0%{transform:translateX(${W1.car}px)}${T40b(24.6)}%{transform:translateX(${W1.car}px);animation-timing-function:steps(20)}${T40b(25.6)}%{transform:translateX(${W1.vend}px)}${T40b(31)}%{transform:translateX(${W1.vend}px);animation-timing-function:steps(20)}${T40b(32)}%{transform:translateX(${W1.car}px)}100%{transform:translateX(${W1.car}px)}}
-.w1l{opacity:0;animation:w1l 40s steps(1) infinite}@keyframes w1l{0%{opacity:0}${T40b(24.6)}%{opacity:1}${T40b(25.6)}%{opacity:0}}
-.w1r{opacity:0;animation:w1r 40s steps(1) infinite}@keyframes w1r{0%{opacity:0}${T40b(31)}%{opacity:1}${T40b(32)}%{opacity:0}}`)
+    const wk = !!scene.weekend
+    if (!wk) {
+      body.push(frames[0].svg('class="by0"'), frames[1].svg('class="by1"'), frames[2].svg('class="by2"'))
+      body.push(btnLit.svg('class="by1"'), `<g clip-path="url(#glassclip)"><g class="can">${falling.svg()}</g></g>`, atSlot.svg('class="slot"'))
+    }
+    const playerRows = [
+      '..hhhh..', '.hhhhhh.', '.hhhhhh.', 'shhhhhhs', '.hhhhhh.', '...SS...',
+      '.bbbbbb.', 'bbbbbbbb', 'bbbbbbbb', 'Bbbbbbbb', 'Bbbbbbbb', 'Bbbbbbbb', '.bbbbbb.',
+      '..pppp..', '..pppp..', '..pp.pp.', '..pp.pp.', '..pp.pp.', '..pp.pp.', '..pp.pp.', '..pp.pp.', '.kkk.kkk',
+    ]
+    const ARC = 88
+    const pBody = L().sprite(ARC, floorY - 22 + 6, playerRows.slice(6), ME_PAL)
+    const pHead = L().sprite(ARC, floorY - 22, playerRows.slice(0, 6), ME_PAL)
+    const handsA = L().rect(ARC - 1, floorY - 22 + 8, 1, 2, '#e9b48f').rect(ARC + 8, floorY - 22 + 7, 1, 2, '#e9b48f')
+    const handsB = L().rect(ARC - 1, floorY - 22 + 7, 1, 2, '#e9b48f').rect(ARC + 8, floorY - 22 + 8, 1, 2, '#e9b48f')
+    body.push(`<g class="player">${pBody.svg()}<g class="bob">${pHead.svg()}</g>${handsA.svg('class="wa"')}${handsB.svg('class="wb"')}</g>`)
+    late.push(`<g class="walk1"><g class="w1l">${walkerSvg('L', floorY - 22)}</g><g class="w1r">${walkerSvg('R', floorY - 22)}</g></g>`)
+    const W1 = { car: 200, vend: 160, arc: ARC }
+    const st = (a, b) => `animation-timing-function:steps(${Math.max(1, Math.round(Math.abs(a - b) / 2))})`
+    const path1 = wk
+      ? [[0, W1.car], [24.6, W1.car, W1.arc], [26, W1.arc], [36.4, W1.arc, W1.car], [38.2, W1.car]]
+      : [[0, W1.car], [24.6, W1.car, W1.vend], [25.2, W1.vend], [31, W1.vend, W1.arc], [32.2, W1.arc], [36.4, W1.arc, W1.car], [38.2, W1.car]]
+    const w1l = wk ? [[24.6, 26]] : [[24.6, 25.2], [31, 32.2]]
+    const win = (pairs, extra = '') => `0%{opacity:0}${pairs.map(([a, b]) => `${T40b(a)}%{opacity:1}${T40b(b)}%{opacity:0}`).join('')}${extra}`
+    css.push(`.by0{opacity:0;animation:by0 48s steps(1) infinite}@keyframes by0{${win([[25.2, 25.6], [27, 29]])}}
+.by1{opacity:0;animation:by1 48s steps(1) infinite}@keyframes by1{${win([[25.6, 27]])}}
+.by2{opacity:0;animation:by2 48s steps(1) infinite}@keyframes by2{${win([[29, 31]])}}
+.can{opacity:0;animation:can 48s infinite}@keyframes can{0%{opacity:0;transform:translateY(0)}${T40b(27)}%{opacity:1;transform:translateY(0);animation-timing-function:steps(3)}${T40b(28.4)}%{opacity:1;transform:translateY(3px)}${T40b(28.5)}%{opacity:0;transform:translateY(3px)}100%{opacity:0;transform:translateY(3px)}}
+.slot{opacity:0;animation:slot 48s steps(1) infinite}@keyframes slot{${win([[28.4, 29]])}}
+.player{opacity:0;animation:player 48s steps(1) infinite}@keyframes player{${win([[wk ? 26 : 32.2, 36.4]])}}
+.walk1{animation:walk1 48s infinite}@keyframes walk1{${path1.map(([t, v, to]) => `${T40b(t)}%{transform:translateX(${v}px)${to !== undefined ? `;${st(v, to)}` : ''}}`).join('')}100%{transform:translateX(${W1.car}px)}}
+.w1l{opacity:0;animation:w1l 48s steps(1) infinite}@keyframes w1l{${win(w1l)}}
+.w1r{opacity:0;animation:w1r 48s steps(1) infinite}@keyframes w1r{${win([[36.4, 38.2]])}}`)
     defs.push(`<clipPath id="s1clip"><rect x="${s1.x}" y="${s1.y}" width="30" height="18"/></clipPath>`)
     css.push(`.drop{animation:drop 2.4s infinite}
 @keyframes drop{0%{transform:translateY(0);animation-timing-function:steps(3)}60%{transform:translateY(9px)}100%{transform:translateY(9px)}}
@@ -947,7 +1020,7 @@ function tower(scene = { phase: 'night', rain: false }) {
   lampPost.rect(4, 254, 1, 38, '#2c2a40').rect(4, 254, 7, 1, '#2c2a40').rect(8, 255, 4, 1, P.lamp ? '#fff2a8' : '#8a8a7a')
   if (P.lamp) for (let y = 256; y < 300; y++) for (let x = 2; x < 20; x++) if (Math.abs(x - 10) < (y - 254) * 0.25 && dith(x, y, 0.22)) lampPost.set(x, y, '#ffe9a840')
 
-  const CY = 40
+  const CY = 48
   const pct = s => +((s / CY) * 100).toFixed(2)
   const kf = (pairs, unit = 'px', prop = v => `transform:translateY(${v}${unit})`) => pairs.map(([p, v, st]) => `${p}%{${prop(v)}${st ? `;animation-timing-function:steps(${st})` : ''}}`).join('')
   const elev = L()
@@ -977,7 +1050,7 @@ function tower(scene = { phase: 'night', rain: false }) {
   doorL.rect(inside.x, inside.y, 10, dh, '#b9bed8').rect(inside.x + 9, inside.y, 1, dh, '#8a8fb0').rect(inside.x + 2, inside.y + 4, 1, dh - 10, '#dde1f2')
   doorR.rect(inside.x + 10, inside.y, 10, dh, '#b9bed8').rect(inside.x + 10, inside.y, 1, dh, '#8a8fb0').rect(inside.x + 17, inside.y + 4, 1, dh - 10, '#dde1f2')
   defs.push(`<clipPath id="carclip"><rect x="${inside.x}" y="${inside.y}" width="${inside.w}" height="${inside.h}"/></clipPath>`)
-  const stops = [[7.4, 9.6], [20, 21.8], [24.2, 25.8], [30.5, 32.4], [34.7, 36.6]]
+  const stops = [[7.4, 9.6], [20, 21.8], [24.2, 25.8], [37.6, 38.8], [41.1, 43]]
   const doorKf = d => {
     const pairs = [[0, 0]]
     for (const [a, b] of stops) pairs.push([pct(a), 0, 5], [pct(a + 0.4), d], [pct(b - 0.4), d, 5], [pct(b), 0])
@@ -985,17 +1058,17 @@ function tower(scene = { phase: 'night', rain: false }) {
     return kf(pairs, 'px', v => `transform:translateX(${v}px)`)
   }
   css.push(`.dl{animation:dl ${CY}s infinite}.dr{animation:dr ${CY}s infinite}@keyframes dl{${doorKf(-10)}}@keyframes dr{${doorKf(10)}}`)
-  css.push(`.rider{opacity:0;animation:rider ${CY}s steps(1) infinite}@keyframes rider{0%{opacity:0}${pct(21.5)}%{opacity:1}${pct(24.6)}%{opacity:0}${pct(32)}%{opacity:1}${pct(35.1)}%{opacity:0}}`)
-  const liftPath = [[0, 0], [pct(5), 0, 32], [pct(7), 64], [pct(10), 64, 32], [pct(12), 0], [pct(22), 0, 64], [pct(24), 128], [pct(32.5), 128, 64], [pct(34.5), 0], [100, 0]]
+  css.push(`.rider{opacity:0;animation:rider ${CY}s steps(1) infinite}@keyframes rider{0%{opacity:0}${pct(21.5)}%{opacity:1}${pct(24.6)}%{opacity:0}${pct(38.2)}%{opacity:1}${pct(41.5)}%{opacity:0}}`)
+  const liftPath = [[0, 0], [pct(5), 0, 32], [pct(7), 64], [pct(10), 64, 32], [pct(12), 0], [pct(22), 0, 64], [pct(24), 128], [pct(38.9), 128, 64], [pct(40.9), 0], [100, 0]]
   css.push(`.lift{animation:lift ${CY}s infinite}.cw{animation:cw ${CY}s infinite}@keyframes lift{${kf(liftPath)}}@keyframes cw{${kf(liftPath.map(([p, v, s]) => [p, -v, s]))}}`)
 
   const liftExtras = []
   const atFloor = [
-    `0%{opacity:1}${pct(5)}%{opacity:0}${pct(12)}%{opacity:1}${pct(22)}%{opacity:0}${pct(34.5)}%{opacity:1}`,
+    `0%{opacity:1}${pct(5)}%{opacity:0}${pct(12)}%{opacity:1}${pct(22)}%{opacity:0}${pct(40.9)}%{opacity:1}`,
     `0%{opacity:0}${pct(7)}%{opacity:1}${pct(10)}%{opacity:0}`,
-    `0%{opacity:0}${pct(24)}%{opacity:1}${pct(32.5)}%{opacity:0}`,
+    `0%{opacity:0}${pct(24)}%{opacity:1}${pct(38.9)}%{opacity:0}`,
   ]
-  const arrive = [[12, 34.5], [7], [24]]
+  const arrive = [[12, 40.9], [7], [24]]
   floors.forEach((y0, k) => {
     const lit = L()
     lit.rect(shaft.x + 3, y0 + 4, 13, 9, '#3a2f5a').frame(shaft.x + 3, y0 + 4, 13, 9, C.gold).text(`${3 - k}F`, shaft.x + 6, y0 + 6, '#fff4d6')
@@ -1011,13 +1084,13 @@ function tower(scene = { phase: 'night', rain: false }) {
   for (let d = -2; d <= 2; d++) spokeA.set(wc.x + d, wc.y, '#8a8fb0').set(wc.x, wc.y + d, '#8a8fb0')
   for (const d of [-2, -1, 1, 2]) spokeB.set(wc.x + d, wc.y + d, '#8a8fb0').set(wc.x + d, wc.y - d, '#8a8fb0')
   liftExtras.push(spokeA.svg(), `<g class="mv"><g class="spin">${spokeB.svg()}</g></g>`)
-  css.push(`.mv{opacity:0;animation:mv ${CY}s steps(1) infinite}@keyframes mv{0%{opacity:0}${[[5, 7], [10, 12], [22, 24], [32.5, 34.5]].map(([a, b]) => `${pct(a)}%{opacity:1}${pct(b)}%{opacity:0}`).join('')}}
+  css.push(`.mv{opacity:0;animation:mv ${CY}s steps(1) infinite}@keyframes mv{0%{opacity:0}${[[5, 7], [10, 12], [22, 24], [38.9, 40.9]].map(([a, b]) => `${pct(a)}%{opacity:1}${pct(b)}%{opacity:0}`).join('')}}
 .spin{animation:tg .25s steps(1) infinite}@keyframes tg{0%{opacity:1}50%{opacity:0}}`)
   const cw = L()
   cw.rect(shaft.x + 24, 270 - 200, 1, 200, '#3a3550').rect(shaft.x + 22, 270, 5, 14, '#55597a').rect(shaft.x + 22, 270, 5, 1, '#7a7f9e')
   defs.push(`<clipPath id="shaftclip"><rect x="${shaft.x}" y="104" width="${shaft.w}" height="188"/></clipPath>`)
   body.push(`<g clip-path="url(#shaftclip)"><g class="lift">${elev.svg()}${rider.svg('class="rider"')}<g clip-path="url(#carclip)"><g class="dl">${doorL.svg()}</g><g class="dr">${doorR.svg()}</g></g></g><g class="cw">${cw.svg()}</g></g>`)
-  body.push(...liftExtras)
+  body.push(...liftExtras, ...late)
 
   body.push(street.svg(), lampPost.svg())
   body.push(`<g class="car">${car.svg()}</g>`)
@@ -1078,6 +1151,83 @@ function tower(scene = { phase: 'night', rain: false }) {
   const vTailA = L().sprite(175, 232 + 30 - 6, ['..o', '.o.', 'o..', 'o..'], { o: '#e8964a' })
   const vTailB = L().sprite(175, 232 + 30 - 4, ['...o', '..o.', '.o..'], { o: '#e8964a' })
   body.push(vendCat.svg(), vTailA.svg('class="fa"'), vTailB.svg('class="fb"'))
+
+  const ev = scene.event
+  const skyX = []
+  const flap = (x, y, col) => [L().sprite(x, y, ['#...#', '.#.#.'], { '#': col }), L().sprite(x, y, ['.....', '##.##'], { '#': col })]
+  if (!wet && scene.phase !== 'night') {
+    const birds = [[0, 22], [9, 18], [16, 24]].map(([dx, y]) => flap(dx, y, scene.phase === 'day' ? '#2a3a5a' : '#3a2448'))
+    skyX.push(`<g class="birds">${birds.map(([a, b]) => a.svg('class="fa2"') + b.svg('class="fb2"')).join('')}</g>`)
+    css.push(`.birds{animation:birds 26s infinite}@keyframes birds{0%{transform:translateX(-30px);animation-timing-function:steps(135)}70%{transform:translateX(250px)}100%{transform:translateX(250px)}}
+.fa2{animation:tg .5s steps(1) infinite}.fb2{animation:tg .5s steps(1) -.25s infinite}`)
+  }
+  if (!wet && scene.phase !== 'day') {
+    const plane = L().rect(0, 0, 9, 1, '#9aa0bd').rect(2, -1, 2, 1, '#9aa0bd').rect(7, 1, 2, 1, '#9aa0bd')
+    const lights = L().set(0, 0, '#ff4d5e').set(8, 0, '#6dff8a')
+    skyX.push(`<g class="plane" transform="translate(0 34)"><g class="pl">${plane.svg()}${lights.svg('class="spin"')}</g></g>`)
+    css.push('.pl{animation:plane 34s infinite}@keyframes plane{0%{transform:translateX(250px);animation-timing-function:steps(135)}60%{transform:translateX(-20px)}100%{transform:translateX(-20px)}}')
+  }
+  if (!wet && scene.phase === 'night') {
+    const ff = [[22, 86], [30, 82], [44, 90], [52, 84], [6, 262], [16, 270], [10, 280], [228 + 4, 270]]
+    ff.forEach(([x, y], i) => {
+      skyX.push(L().set(x, y, '#d6ff6a').svg(`class="ff ff${i}"`))
+      css.push(`.ff${i}{animation:ffly ${2 + (i % 3) * 0.7}s ${(i * 0.37).toFixed(2)}s infinite}`)
+    })
+    css.push('@keyframes ffly{0%{opacity:.1;transform:translate(0,0)}30%{opacity:1;transform:translate(1px,-1px)}60%{opacity:.3;transform:translate(2px,0)}100%{opacity:.1;transform:translate(0,0)}}')
+  }
+
+  if (ev === 'christmas') {
+    const bulbs = [L(), L()]
+    const cols = ['#ff4d5e', '#6dff8a', '#ffd166', '#5ab8ff']
+    const wire = L()
+    for (let x = 14, k = 0; x < 226; x += 4, k++) {
+      bulbs[k % 2].set(x, 98 + (k % 2), cols[k % 4])
+      wire.set(x + 1, 98, '#2a2440').set(x + 2, 98, '#2a2440')
+    }
+    skyX.push(wire.svg())
+    skyX.push(bulbs[0].svg('class="xa"'), bulbs[1].svg('class="xb"'))
+    skyX.push(L().rect(cat.x + 1, 89, 5, 2, '#d92f3c').rect(cat.x + 2, 88, 3, 1, '#d92f3c').set(cat.x + 6, 88, '#ffffff').rect(cat.x, 91, 7, 1, '#ffffff').svg())
+    css.push('.xa{animation:tg 1s steps(1) infinite}.xb{animation:tg 1s steps(1) -.5s infinite}')
+  }
+  if (ev === 'halloween') {
+    skyX.push(L().sprite(150, 93, ['..g..', '.ooo.', 'ooooo', 'okoko', 'oooko', '.ooo.'].map(r => r.replace(/k/g, 'y')), { g: '#5fbf6a', o: '#ff8a2a', y: '#ffe27a' }).svg('class="pump"'))
+    const bats = [[0, 14], [12, 20], [22, 12]].map(([dx, y]) => flap(dx, y, '#120b1a'))
+    skyX.push(`<g class="bats">${bats.map(([a, b]) => a.svg('class="fa2"') + b.svg('class="fb2"')).join('')}</g>`)
+    css.push(`.pump{animation:bl 1.4s steps(1) infinite}.bats{animation:bats 18s infinite}@keyframes bats{0%{transform:translateX(250px);animation-timing-function:steps(135)}60%{transform:translateX(-30px)}100%{transform:translateX(-30px)}}`)
+  }
+  if (ev === 'valentine') {
+    ;[[56, 30], [118, 24], [182, 34]].forEach(([x, y], i) => {
+      skyX.push(L().sprite(x, y, ['.p.p.', 'ppppp', '.ppp.', '..p..'], { p: '#ff6f9e' }).svg(`class="hrt hrt${i}"`))
+      css.push(`.hrt${i}{animation:hrt 4s ${i * 1.3}s infinite}`)
+    })
+    css.push('@keyframes hrt{0%{opacity:0;transform:translateY(8px)}20%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}')
+  }
+  if (ev === 'lunar') {
+    ;[36, 202].forEach((x, i) => {
+      skyX.push(`<g class="lan lan${i}">${L().rect(x + 2, 69, 1, 2, '#3d3563').sprite(x, 71, ['.yyy.', 'rrrrr', 'rrrrr', 'rrrrr', '.yyy.', '..y..'], { r: '#e8323c', y: '#ffd166' }).svg()}</g>`)
+    })
+    css.push('.lan{animation:lan 2.4s steps(1) infinite}.lan1{animation-delay:-1.2s}@keyframes lan{0%{transform:translateX(0)}50%{transform:translateX(1px)}}')
+  }
+  if (ev === 'newyear') {
+    ;[[52, 26, '#ffd166'], [124, 14, '#ff6fae'], [188, 30, '#5fe3c8']].forEach(([cx, cy, col], i) => {
+      const frames = [1, 3, 6].map((rad, k) => {
+        const l = L()
+        for (let a = 0; a < 12; a++) {
+          const ang = (a / 12) * Math.PI * 2
+          l.set(Math.round(cx + Math.cos(ang) * rad), Math.round(cy + Math.sin(ang) * rad), k === 2 && a % 2 ? '#ffffff' : col)
+        }
+        return l
+      })
+      const rocket = L().rect(cx, cy + 10, 1, 3, '#fff4d6')
+      skyX.push(`<g class="fw fw${i}">${rocket.svg('class="fwr"')}${frames.map((f, k) => f.svg(`class="fwk${k}"`)).join('')}</g>`)
+      css.push(`.fw${i} *{animation-delay:${(i * 0.9).toFixed(1)}s}`)
+    })
+    css.push(`.fwr{opacity:0;animation:fwr 2.8s steps(1) infinite}@keyframes fwr{0%{opacity:1;transform:translateY(0)}10%{transform:translateY(-4px)}20%{opacity:0}}
+.fwk0{opacity:0;animation:fwk0 2.8s steps(1) infinite}@keyframes fwk0{0%{opacity:0}20%{opacity:1}30%{opacity:0}}
+.fwk1{opacity:0;animation:fwk1 2.8s steps(1) infinite}@keyframes fwk1{0%{opacity:0}30%{opacity:1}42%{opacity:0}}
+.fwk2{opacity:0;animation:fwk2 2.8s steps(1) infinite}@keyframes fwk2{0%{opacity:0}42%{opacity:1}52%{opacity:.4}62%{opacity:0}}`)
+  }
+  body.push(...skyX)
 
   if (wet) {
     const drops = L()

@@ -10,6 +10,7 @@ const query = `query($login:String!,$after:String){user(login:$login){
   openIssues:issues(states:OPEN){totalCount}
   closedIssues:issues(states:CLOSED){totalCount}
   repositoriesContributedTo(first:1,contributionTypes:[COMMIT,ISSUE,PULL_REQUEST,REPOSITORY]){totalCount}
+  recent:repositories(ownerAffiliations:OWNER,privacy:PUBLIC,first:3,orderBy:{field:PUSHED_AT,direction:DESC}){nodes{name}}
   repositories(ownerAffiliations:OWNER,privacy:PUBLIC,isFork:false,first:100,after:$after){
     totalCount pageInfo{hasNextPage endCursor} nodes{name stargazerCount}
   }
@@ -48,6 +49,7 @@ export async function fetchData(token) {
     issues: user.openIssues.totalCount + user.closedIssues.totalCount,
     reviews: user.contributionsCollection.totalPullRequestReviewContributions,
     contributedTo: user.repositoriesContributedTo.totalCount,
+    latest: user.recent.nodes.map(n => n.name).find(n => n !== login) ?? null,
     daily: user.contributionsCollection.contributionCalendar.weeks.flatMap(w => w.contributionDays).slice(-31).map(d => [d.date, d.contributionCount]),
     repoStars: Object.fromEntries(repos.map(r => [r.name, r.stargazerCount])),
     updated: new Date().toISOString().slice(0, 10),

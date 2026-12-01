@@ -8,7 +8,7 @@ const outDir = join(root, 'assets')
 mkdirSync(outDir, { recursive: true })
 const data = JSON.parse(readFileSync(join(root, 'gen', 'data.json'), 'utf8'))
 const now = sceneAt()
-const scene = { phase: process.env.PHASE || now.phase, rain: process.env.RAIN ? process.env.RAIN === '1' : now.rain }
+const scene = { ...now, phase: process.env.PHASE || now.phase, rain: process.env.RAIN ? process.env.RAIN === '1' : now.rain, weekend: process.env.WEEKEND ? process.env.WEEKEND === '1' : now.weekend, event: process.env.EVENT === 'none' ? null : process.env.EVENT || now.event }
 console.log('scene', scene)
 
 for (const name of NAMES) {
