@@ -1,4 +1,5 @@
 {
+  "outputDirectory": "public",
   "functions": {
     "api/[name].js": { "includeFiles": "gen/**" }
   }

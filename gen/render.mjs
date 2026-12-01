@@ -1596,8 +1596,8 @@ export const NAMES = Object.keys(MAKERS)
 export const LIVE = new Set(['tower.svg', 'stats.svg', 'graph.svg', ...NAMES.filter(n => n.startsWith('card-'))])
 
 export function render(name, d, scene = sceneAt()) {
+  if (!Object.hasOwn(MAKERS, name)) return null
   const make = MAKERS[name]
-  if (!make) return null
   data = d
   const svg = make(scene)
   if (!svg.startsWith('<svg') || !svg.trimEnd().endsWith('</svg>')) throw new Error(`bad svg ${name}`)

@@ -31,7 +31,23 @@ async function visitCount(ua) {
   }
 }
 
+const SECURITY = {
+  'x-content-type-options': 'nosniff',
+  'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+  'referrer-policy': 'no-referrer',
+}
+
 export default async function handler(req, res) {
+  for (const [k, v] of Object.entries(SECURITY)) res.setHeader(k, v)
+  try {
+    await serve(req, res)
+  } catch (err) {
+    console.error('render failed:', err.message)
+    res.status(500).setHeader('content-type', 'text/plain').send('error')
+  }
+}
+
+async function serve(req, res) {
   const name = String(req.query.name ?? '')
   if (name === 'visits.svg') {
     const svg = render(name, { ...fallback, visits: await visitCount(String(req.headers?.['user-agent'] ?? '')) })
