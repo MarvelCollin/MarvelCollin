@@ -18,9 +18,9 @@ async function liveData() {
   return cached
 }
 
-async function visitCount() {
+async function visitCount(ua) {
   try {
-    const res = await fetch('https://komarev.com/ghpvc/?username=MarvelCollin&abbreviated=false', { signal: AbortSignal.timeout(4000), headers: { 'user-agent': 'marvelcollin-readme' } })
+    const res = await fetch('https://komarev.com/ghpvc/?username=MarvelCollin&abbreviated=false', { signal: AbortSignal.timeout(4000), headers: { 'user-agent': ua || 'marvelcollin-readme' } })
     if (!res.ok) return null
     const texts = [...(await res.text()).matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map(m => m[1])
     const n = Number((texts.at(-1) ?? '').replace(/[^0-9]/g, ''))
@@ -34,7 +34,7 @@ async function visitCount() {
 export default async function handler(req, res) {
   const name = String(req.query.name ?? '')
   if (name === 'visits.svg') {
-    const svg = render(name, { ...fallback, visits: await visitCount() })
+    const svg = render(name, { ...fallback, visits: await visitCount(String(req.headers?.['user-agent'] ?? '')) })
     res.setHeader('content-type', 'image/svg+xml; charset=utf-8')
     res.setHeader('cache-control', 'no-cache, no-store, max-age=0, must-revalidate')
     res.setHeader('expires', '0')
