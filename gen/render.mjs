@@ -214,6 +214,17 @@ function pointer(x, y, cls, delay) {
   }
 }
 
+const ME_PAL = { h: '#24161a', s: '#e9b48f', S: '#c48a68', e: '#1a1020', b: '#3d7fb8', B: '#2b5d8a', p: '#2a2a44', k: '#151522', w: '#f4f0fa', W: '#c9c3e6', c: '#ff5f6d', C: '#ffd0d4', m: '#e8e0f4' }
+const WALK_TOP = ['..hhhh.....', '.hhhhhh....', '.hhhhss....', '.hhhses....', '..hssss....', '...ss......', '..bbbb.....', '.bbbbbb....', '.bbbbbb....', '.bbbbbb....', '.Bbbbbb....', '.sbbbbb....', '..bbbb.....']
+const LEGS_A = ['..pppp.....', '..pppp.....', '..p..pp....', '.pp...p....', '.p....p....', '.p.....p...', 'pp.....p...', 'p......p...', 'kk.....kk..']
+const LEGS_B = ['..pppp.....', '..pppp.....', '...pp......', '...pp......', '...pp......', '...pp......', '...pp......', '...pp......', '..kkkk.....']
+const flipRows = rows => rows.map(row => [...row.padEnd(11, '.')].reverse().join(''))
+
+function walkerSvg(dir, y) {
+  const f = dir === 'R' ? r => r : flipRows
+  return L().sprite(0, y, f([...WALK_TOP, ...LEGS_A]), ME_PAL).svg('class="wa"') + L().sprite(0, y, f([...WALK_TOP, ...LEGS_B]), ME_PAL).svg('class="wb"')
+}
+
 function tower(scene = { phase: 'night', rain: false }) {
   const P = PALETTES[scene.phase]
   const wet = scene.rain
@@ -360,7 +371,8 @@ function tower(scene = { phase: 'night', rain: false }) {
 
   const mach = { x: 198, y: 84 }
   rig.rect(mach.x, mach.y, 24, 16, '#3a2f55').rect(mach.x, mach.y, 24, 1, '#5a4c80').rect(mach.x - 1, mach.y, 26, 1, '#5a4c80')
-  for (let i = 0; i < 4; i++) rig.rect(mach.x + 3, mach.y + 4 + i * 2, 9, 1, '#271f3d')
+  rig.rect(mach.x + 2, mach.y + 3, 11, 11, '#120e1e').frame(mach.x + 2, mach.y + 3, 11, 11, '#5a4c80')
+  rig.disc(mach.x + 7, mach.y + 8, 4, '#8a8fb0').disc(mach.x + 7, mach.y + 8, 3, '#120e1e').set(mach.x + 7, mach.y + 8, '#c9cfe8')
   rig.rect(mach.x + 15, mach.y + 5, 6, 11, '#2a2240').frame(mach.x + 15, mach.y + 5, 6, 11, '#4e4272').set(mach.x + 19, mach.y + 10, C.gold)
   rig.rect(mach.x + 13, 48, 1, 36, C.metal)
   for (let y = 54; y < 84; y += 6) rig.rect(mach.x + 11, y, 5, 1, C.metalDark)
@@ -434,6 +446,42 @@ function tower(scene = { phase: 'night', rain: false }) {
   const signPtr = pointer(subX + tw(sub) - 4, board.y + 7, 'sp', 2.5)
   body.push(signPtr.svg)
   css.push(signPtr.css)
+  const role = 'FULLSTACK DEVELOPER'
+  const cxSign = board.x + Math.floor(board.w / 2)
+  const b2 = { w: tw(role) + 12, h: 10, y: board.y + board.h + 2 }
+  b2.x = cxSign - Math.floor(b2.w / 2)
+  const STACK = [
+    ['REACT', '#61dafb', ['.#.#.', '#####', '.#o#.', '#####', '.#.#.']],
+    ['NEXT.JS', '#f4f4f8', ['.###.', '#o..#', '#.o.#', '#..o#', '.###.']],
+    ['GO', '#00add8', ['.###.', '#o#o#', '#####', '#...#', '.###.']],
+    ['.NET', '#9b7bff', ['#####', '#...#', '#.o.#', '#...#', '#####']],
+    ['DOCKER', '#2496ed', ['o.o..', '#####', '#####', '.###.', '.....']],
+  ]
+  const chipW = STACK.map(([n]) => 2 + 5 + 1 + tw(n) + 2)
+  const b3 = { w: chipW.reduce((a, b) => a + b, 0) + (STACK.length - 1) * 2 + 4, h: 11, y: b2.y + b2.h + 2 }
+  b3.x = cxSign - Math.floor(b3.w / 2)
+  const pl = L()
+  for (const x of [b2.x + 4, b2.x + b2.w - 5]) pl.rect(x, board.y + board.h, 1, 2, '#55497f')
+  for (const x of [b3.x + 6, b3.x + b3.w - 7]) pl.rect(x, b2.y + b2.h, 1, 2, '#55497f')
+  pl.rect(b2.x, b2.y, b2.w, b2.h, '#191335').frame(b2.x, b2.y, b2.w, b2.h, '#3d3563').rect(b2.x, b2.y, b2.w, 1, '#5a4c86')
+  pl.text(role, b2.x + 6, b2.y + 3, '#4a3a1a')
+  pl.rect(b3.x, b3.y, b3.w, b3.h, '#120b22').frame(b3.x, b3.y, b3.w, b3.h, '#3d3563').rect(b3.x, b3.y, b3.w, 1, '#5a4c86')
+  const chipLit = []
+  let cxp = b3.x + 2
+  STACK.forEach(([name, col, icon], i) => {
+    const w = chipW[i]
+    pl.rect(cxp, b3.y + 2, w, 7, '#1d1638').frame(cxp, b3.y + 2, w, 7, '#3a3060')
+    pl.sprite(cxp + 2, b3.y + 3, icon, { '#': col, o: '#ffffff' })
+    pl.text(name, cxp + 8, b3.y + 3, '#e8e2ff')
+    chipLit.push(L().frame(cxp, b3.y + 2, w, 7, col).svg(`class="chip chip${i}"`))
+    cxp += w + 2
+  })
+  body.push(pl.svg())
+  const roleOn = L().text(role, b2.x + 6, b2.y + 3, C.gold)
+  body.push(`<g class="roleOn"><g filter="url(#glow2)" opacity=".85">${roleOn.svg()}</g>${roleOn.svg()}</g>`, ...chipLit)
+  css.push(`.roleOn{animation:on 1s steps(1) 2.6s both}
+.chip{opacity:.25;animation:chip 3s steps(1) infinite}${STACK.map((_, i) => `.chip${i}{animation-delay:${(i * 0.3).toFixed(1)}s}`).join('')}
+@keyframes chip{0%{opacity:1}20%{opacity:.25}}`)
   const beacon = L().rect(mach.x + 12, 46, 3, 2, C.red)
   body.push(`<g class="beacon"><g filter="url(#glow)">${beacon.svg()}</g>${beacon.svg()}</g>`)
   css.push('.beacon{animation:beacon 1.6s steps(1) infinite}@keyframes beacon{0%{opacity:1}50%{opacity:.1}}')
@@ -471,11 +519,11 @@ function tower(scene = { phase: 'night', rain: false }) {
   T.rect(190, 104, 4, 188, '#2e2446').rect(190, 104, 1, 188, '#3b3058')
   const floors = [104, 168, 232]
   for (const y0 of floors) {
-    T.rect(191, y0 + 24, 3, 32, '#110d1d').rect(190, y0 + 23, 4, 1, '#6a5c94').rect(190, y0 + 24, 1, 32, '#6a5c94')
+    T.rect(191, y0 + 20, 3, 36, '#110d1d').rect(190, y0 + 19, 4, 1, '#6a5c94').rect(190, y0 + 20, 1, 36, '#6a5c94')
     T.rect(shaft.x, y0 + 56, shaft.w, 1, '#3b3058')
-    T.rect(186, y0 + 36, 3, 4, '#2a2240').set(187, y0 + 37, C.amber).set(187, y0 + 38, '#7a5a2a')
+    T.rect(186, y0 + 36, 3, 4, '#2a2240').set(187, y0 + 37, '#3a4a3a').set(187, y0 + 38, '#2a3a2a')
     const n = `${3 - floors.indexOf(y0)}F`
-    T.rect(shaft.x + 3, y0 + 4, 13, 9, '#2a2240').frame(shaft.x + 3, y0 + 4, 13, 9, '#5a4c86').text(n, shaft.x + 6, y0 + 6, C.gold)
+    T.rect(shaft.x + 3, y0 + 4, 13, 9, '#2a2240').frame(shaft.x + 3, y0 + 4, 13, 9, '#5a4c86').text(n, shaft.x + 6, y0 + 6, '#7a6aa8')
   }
   body.push(T.svg())
 
@@ -511,20 +559,30 @@ function tower(scene = { phase: 'night', rain: false }) {
     }
     defs.push(`<clipPath id="winclip"><rect x="${win.x + 2}" y="${win.y + 2}" width="${win.w - 4}" height="${win.h - 4}"/></clipPath>`)
 
-    const desk = { x: 70, y: y0 + 36, w: 86 }
+    const desk = { x: 70, y: y0 + 44, w: 86 }
     r.rect(desk.x, desk.y, desk.w, 1, C.woodLight).rect(desk.x, desk.y + 1, desk.w, 2, C.wood).rect(desk.x, desk.y + 3, desk.w, 1, C.woodDark)
-    r.rect(desk.x + 2, desk.y + 4, 2, 16, C.woodDark).rect(desk.x + desk.w - 4, desk.y + 4, 2, 16, C.woodDark)
-    r.rect(desk.x + 62, desk.y + 4, 18, 16, C.wood).frame(desk.x + 62, desk.y + 4, 18, 16, C.woodDark)
-    r.rect(desk.x + 63, desk.y + 11, 16, 1, C.woodDark).rect(desk.x + 69, desk.y + 7, 4, 1, C.gold).rect(desk.x + 69, desk.y + 14, 4, 1, C.gold)
-    const mon = { x: 98, y: y0 + 13, w: 34, h: 20 }
+    r.rect(desk.x + 2, desk.y + 4, 2, 8, C.woodDark).rect(desk.x + desk.w - 4, desk.y + 4, 2, 8, C.woodDark)
+    r.rect(desk.x + 62, desk.y + 4, 18, 8, C.wood).frame(desk.x + 62, desk.y + 4, 18, 8, C.woodDark)
+    r.rect(desk.x + 69, desk.y + 7, 4, 1, C.gold)
+    const mon = { x: 91, y: desk.y - 13, w: 16, h: 11 }
+    const mon2 = { x: 109, y: desk.y - 13, w: 16, h: 11 }
+    r.rect(mon2.x, mon2.y, mon2.w, mon2.h, '#1e2033').rect(mon2.x, mon2.y, mon2.w, 1, '#34375a')
+    r.rect(mon2.x + 1, mon2.y + 1, mon2.w - 2, mon2.h - 2, '#0b1a14')
+    r.rect(mon2.x + 7, mon2.y + mon2.h, 2, 2, '#2a2c44').rect(mon2.x + 4, mon2.y + mon2.h + 2, 8, 1, '#34375a')
+    r.set(mon2.x + mon2.w - 2, mon2.y + mon2.h - 1, C.green)
+    const s2 = { x: mon2.x + 2, y: mon2.y + 2, w: mon2.w - 4, h: mon2.h - 4 }
+    r.rect(s2.x, s2.y, 1, 1, '#6dff8a').rect(s2.x + 1, s2.y + 1, 1, 1, '#6dff8a').rect(s2.x, s2.y + 2, 1, 1, '#6dff8a').rect(s2.x + 3, s2.y + 2, 3, 1, '#6dff8a')
+    r.rect(s2.x, s2.y + 4, 12, 3, '#1f3a2a').rect(s2.x + 1, s2.y + 5, 10, 1, '#0b1a14')
+    const shipFill = L().rect(s2.x + 1, s2.y + 5, 10, 1, '#5fe3c0')
+    const shipDone = L().sprite(s2.x + 8, s2.y, ['...g', '..g.', 'g.g.', '.g..'], { g: '#6dff8a' })
     r.rect(mon.x, mon.y, mon.w, mon.h, '#1e2033').rect(mon.x, mon.y, mon.w, 1, '#34375a')
-    r.rect(mon.x + 2, mon.y + 2, mon.w - 4, mon.h - 4, '#0d1f2c')
-    r.rect(mon.x + 15, mon.y + mon.h, 4, 2, '#2a2c44').rect(mon.x + 10, mon.y + mon.h + 2, 14, 1, '#34375a')
-    r.set(mon.x + mon.w - 3, mon.y + mon.h - 1, C.green)
+    r.rect(mon.x + 1, mon.y + 1, mon.w - 2, mon.h - 2, '#0d1f2c')
+    r.rect(mon.x + 7, mon.y + mon.h, 2, 2, '#2a2c44').rect(mon.x + 4, mon.y + mon.h + 2, 8, 1, '#34375a')
+    r.set(mon.x + mon.w - 2, mon.y + mon.h - 1, C.green)
     const code = L()
     const cr = rng(8)
     const palette = ['#5fe3c0', '#ff7ab6', '#ffd166', '#8ab4ff', '#c9c3e6', '#c9c3e6']
-    const scr = { x: mon.x + 3, y: mon.y + 3, w: mon.w - 6, h: mon.h - 6 }
+    const scr = { x: mon.x + 2, y: mon.y + 2, w: mon.w - 4, h: mon.h - 4 }
     const lines = []
     let indent = 0
     for (let i = 0; i < 16; i++) {
@@ -542,24 +600,22 @@ function tower(scene = { phase: 'night', rain: false }) {
     }
     for (let rep = 0; rep < 2; rep++) lines.forEach((segs, i) => segs.forEach(([x, w, c]) => code.rect(scr.x + x, scr.y + (rep * 16 + i) * 2, w, 1, c)))
     defs.push(`<clipPath id="scrclip"><rect x="${scr.x - 1}" y="${scr.y - 1}" width="${scr.w + 2}" height="${scr.h + 2}"/></clipPath>`)
-    r.rect(102, desk.y - 1, 22, 1, '#2a2c44')
-    r.sprite(138, desk.y - 5, ['wwww.', 'wwwww', 'wwww.w', 'wwww.', '.ww..'].map(s => s.slice(0, 6)), { w: '#e8e0f4' })
-    r.sprite(146, desk.y - 9, ['.g.g..', 'ggg.g.', '.gggg.', '..g...', '.ttt..', '.ttt..', '..t...', '.ttt..', '.ttt..'], { g: '#5fbf6a', t: '#3b78c4' })
+    r.rect(100, desk.y - 1, 16, 1, '#2a2c44')
     const steam = [L(), L(), L()]
-    steam[0].set(139, desk.y - 7, '#a99ec8').set(140, desk.y - 9, '#8c82b0')
-    steam[1].set(140, desk.y - 7, '#a99ec8').set(139, desk.y - 9, '#8c82b0').set(140, desk.y - 11, '#6d6494')
-    steam[2].set(141, desk.y - 8, '#a99ec8').set(140, desk.y - 10, '#8c82b0').set(139, desk.y - 12, '#6d6494')
+    steam[0].set(75, desk.y - 7, '#a99ec8').set(76, desk.y - 9, '#8c82b0')
+    steam[1].set(76, desk.y - 7, '#a99ec8').set(75, desk.y - 9, '#8c82b0').set(76, desk.y - 11, '#6d6494')
+    steam[2].set(77, desk.y - 8, '#a99ec8').set(76, desk.y - 10, '#8c82b0').set(75, desk.y - 12, '#6d6494')
 
-    const cork = { x: 136, y: y0 + 8, w: 22, h: 16 }
+    const cork = { x: 134, y: y0 + 8, w: 22, h: 10 }
     r.rect(cork.x, cork.y, cork.w, cork.h, '#a8774c').frame(cork.x, cork.y, cork.w, cork.h, C.woodDark)
-    for (const [nx, ny, c] of [[2, 2, '#ffd166'], [9, 3, '#ff8fb8'], [15, 2, '#7ee0c8'], [4, 9, '#8ab4ff'], [12, 9, '#ffd166']]) {
+    for (const [nx, ny, c] of [[2, 2, '#ffd166'], [9, 3, '#ff8fb8'], [15, 2, '#7ee0c8']]) {
       r.rect(cork.x + nx, cork.y + ny, 5, 5, c).rect(cork.x + nx + 1, cork.y + ny + 2, 3, 1, '#00000040').set(cork.x + nx + 2, cork.y + ny, C.red)
     }
-    const shelf = { x: 162, y: y0 + 12, w: 24, h: 44 }
+    const shelf = { x: 162, y: y0 + 30, w: 22, h: 26 }
     r.rect(shelf.x, shelf.y, shelf.w, shelf.h, C.woodDark).rect(shelf.x + 2, shelf.y + 2, shelf.w - 4, shelf.h - 2, '#3a2418')
     const br = rng(17)
-    for (let k = 0; k < 4; k++) {
-      const sy = shelf.y + 2 + k * 11
+    for (let k = 0; k < 2; k++) {
+      const sy = shelf.y + 2 + k * 12
       r.rect(shelf.x, sy + 9, shelf.w, 2, C.wood)
       for (let bx = shelf.x + 2; bx < shelf.x + shelf.w - 3;) {
         const bw = 2 + Math.floor(br() * 2), bh = 5 + Math.floor(br() * 4)
@@ -569,41 +625,20 @@ function tower(scene = { phase: 'night', rain: false }) {
       }
     }
 
-    const ch = { x: 80, y: y0 + 13 }
+    const ch = { x: 104, y: y0 + 35 }
     const pal = { h: '#24161a', H: '#43303a', s: '#e9b48f', S: '#c48a68', b: '#3d7fb8', B: '#2b5d8a', l: '#5a9bd2' }
-    const head = L().sprite(ch.x, ch.y, [
-      '.....hhhhh......',
-      '...hhhhhhhhh....',
-      '..hhhHHhhhhhh...',
-      '..hhHhhhhhhhhh..',
-      '.hhhhhhhhhhhhh..',
-      '.hhhhhhhhhhhhh..',
-      '.shhhhhhhhhhhs..',
-      '.Shhhhhhhhhhhs..',
-      '..hhhhhhhhhhh...',
-      '...hhhhhhhhh....',
-      '....SssssS......',
-    ], pal)
-    const torso = L().sprite(ch.x, ch.y + 11, [
-      '..BBbbbbbbBB....',
-      '.BbbllbbbbbbB...',
-      'BbbbbbbbbbbbbB..',
-      'bbbbbbbbbbbbbbb.',
-      'bbbbbbbbbbbbbbbb',
-      'Bbbbbbbbbbbbbbbb',
-      'Bbbbbbbbbbbbbbbs',
-      'BBbbbbbbbbbbbbss',
-    ], pal)
+    const head = L().sprite(ch.x, ch.y, ['..hhhh..', '.hhhhhh.', '.hHhhhh.', 'shhhhhhs', '.hhhhhh.', '...SS...'], pal)
+    const torso = L().sprite(ch.x, ch.y + 6, ['.bbbbbb.', 'bbbbbbbb', 'blbbbbbb', 'Bbbbbbbb', 'Bbbbbbbb', 'Bbbbbbbs', 'BBbbbbss'], pal)
     const chair = L()
-    const cx = ch.x + 1, cy = ch.y + 17
-    chair.rect(cx, cy, 14, 13, '#b8405a').rect(cx, cy, 14, 1, '#d9667d').rect(cx, cy, 1, 13, '#d9667d').rect(cx + 13, cy, 1, 13, '#8e3045')
-    chair.rect(cx + 3, cy + 3, 8, 7, '#a33a52').rect(cx + 6, cy + 1, 2, 1, '#e3e3f0')
-    chair.rect(cx - 2, cy + 13, 18, 2, '#8e3045').rect(cx - 2, cy + 13, 18, 1, '#b8405a')
-    chair.rect(cx + 6, cy + 15, 2, 6, '#3b3e55').rect(cx, cy + 21, 14, 1, '#3b3e55')
-    chair.set(cx, cy + 22, '#111').set(cx + 13, cy + 22, '#111').set(cx + 6, cy + 22, '#111')
+    const cx = ch.x, cy = y0 + 43
+    chair.rect(cx + 1, cy + 2, 6, 4, '#b8405a').rect(cx + 1, cy + 2, 6, 1, '#d9667d').rect(cx + 1, cy + 2, 1, 4, '#d9667d').rect(cx + 6, cy + 2, 1, 4, '#8e3045')
+    chair.rect(cx + 3, cy + 3, 2, 2, '#a33a52')
+    chair.rect(cx - 1, cy + 6, 10, 2, '#8e3045').rect(cx - 1, cy + 6, 10, 1, '#b8405a')
+    chair.rect(cx + 3, cy + 8, 2, 3, '#3b3e55').rect(cx, cy + 11, 8, 1, '#3b3e55')
+    chair.set(cx, cy + 12, '#111').set(cx + 7, cy + 12, '#111').set(cx + 3, cy + 12, '#111')
 
     const robot = L()
-    const rx = 22, ry = y0 + 46
+    const rx = 116, ry = y0 + 46
     robot.sprite(rx, ry, [
       '....y.....',
       '....m.....',
@@ -615,11 +650,104 @@ function tower(scene = { phase: 'night', rain: false }) {
       '.tototot..',
       '..ttttt...',
     ], { y: C.gold, m: '#c9cfe8', M: '#8a8fb0', k: '#1a1830', c: C.teal, t: '#3b3e55', o: '#6a6f8e' })
+    const bed = { x: 22, y: y0 + 44, w: 38 }
+    r.rect(bed.x, y0 + 40, 3, 16, C.woodDark).rect(bed.x, y0 + 40, 3, 1, C.woodLight)
+    r.rect(bed.x + bed.w - 3, y0 + 45, 3, 11, C.woodDark).rect(bed.x + bed.w - 3, y0 + 45, 3, 1, C.woodLight)
+    r.rect(bed.x + 3, bed.y + 3, bed.w - 6, 2, '#e8e0f4').rect(bed.x + 3, bed.y + 5, bed.w - 6, 3, C.wood).rect(bed.x + 3, bed.y + 8, bed.w - 6, 1, C.woodDark)
+    r.rect(bed.x + 4, bed.y + 9, 2, 3, C.woodDark).rect(bed.x + bed.w - 6, bed.y + 9, 2, 3, C.woodDark)
+    r.rect(bed.x + 4, bed.y, 7, 3, '#f4f0fa').rect(bed.x + 4, bed.y + 2, 7, 1, '#c9c3e6')
+    r.rect(bed.x + 13, bed.y + 1, bed.w - 16, 3, '#5a6fd6').rect(bed.x + 13, bed.y + 1, bed.w - 16, 1, '#7a8ff0').rect(bed.x + 13, bed.y + 3, bed.w - 16, 1, '#4558b8')
+    const me = { h: '#24161a', s: '#e9b48f', S: '#c48a68', e: '#1a1020', b: '#3d7fb8', B: '#2b5d8a', p: '#2a2a44', k: '#151522', w: '#f4f0fa', W: '#c9c3e6', c: '#c2475d', m: '#e8e0f4' }
+    const reading = L().sprite(bed.x + 16, y0 + 35, [
+      '...hhhh.....',
+      '..hhhhhh....',
+      '..hhhhss....',
+      '..hhhses....',
+      '...hssss....',
+      '....ss......',
+      '...bbbb.....',
+      '..bbbbbcwwc.',
+      '..bbbbbswWc.',
+      '..bbbbbb....',
+      '..Bbbbbb....',
+      '..pppppppp..',
+      '..pppppppp..',
+      '........pp..',
+      '........pp..',
+      '........pp..',
+      '........pp..',
+      '........pp..',
+      '........pp..',
+      '.......kkk..',
+    ], me)
+    const page = L().set(bed.x + 25, y0 + 42, '#ffffff').set(bed.x + 25, y0 + 43, '#ffffff')
+    const coffee = L().sprite(151, y0 + 34, [
+      '..hhhh.....',
+      '.hhhhhh....',
+      '.hhhhssmm..',
+      '.hhhsesmW..',
+      '..hssssmm..',
+      '...ss.bs...',
+      '..bbbbb....',
+      '.bbbbbb....',
+      '.bbbbbb....',
+      '.bbbbbb....',
+      '.Bbbbbb....',
+      '.bbbbbb....',
+      '..bbbb.....',
+      '..pppp.....',
+      '..pppp.....',
+      '..pp.pp....',
+      '..pp.pp....',
+      '..pp.pp....',
+      '..pp.pp....',
+      '..pp.pp....',
+      '..pp.pp....',
+      '.kkk.kkk...',
+    ], me)
+    const cupSteam = [L(), L(), L()]
+    cupSteam[0].set(158, y0 + 33, '#a99ec8').set(159, y0 + 31, '#8c82b0')
+    cupSteam[1].set(159, y0 + 33, '#a99ec8').set(158, y0 + 31, '#8c82b0').set(159, y0 + 29, '#6d6494')
+    cupSteam[2].set(160, y0 + 32, '#a99ec8').set(159, y0 + 30, '#8c82b0').set(158, y0 + 28, '#6d6494')
+    const sz = [L().text('Z', bed.x + 9, y0 + 34, '#c9c3e6'), L().text('Z', bed.x + 13, y0 + 30, '#8f86cf')]
+    const mugL = L().sprite(74, desk.y - 5, ['wwww.', 'wwwww', 'wwww.w', 'wwww.', '.ww..'].map(s => s.slice(0, 6)), { w: '#e8e0f4' })
+    const blanket = L()
+    blanket.rect(bed.x + 11, bed.y - 1, bed.w - 14, 5, '#5a6fd6').rect(bed.x + 11, bed.y - 1, bed.w - 14, 1, '#7a8ff0').rect(bed.x + 13, bed.y - 2, 12, 1, '#7a8ff0').rect(bed.x + 11, bed.y + 3, bed.w - 14, 1, '#4558b8')
+    const sleepHead = L().sprite(bed.x + 5, bed.y - 3, ['.hhhh.', 'hhhhhh', 'hhsssh', 'hssss.'], me).rect(bed.x + 10, bed.y + 1, 2, 1, me.s)
+    const actLayers = [
+      `<g class="act1">${reading.svg()}${page.svg('class="pg"')}</g>`,
+      `<g class="act2">${coffee.svg()}${cupSteam[0].svg('class="s3a"')}${cupSteam[1].svg('class="s3b"')}${cupSteam[2].svg('class="s3c"')}</g>`,
+      `<g class="act3">${sleepHead.svg()}<g class="breath">${blanket.svg()}</g>${sz[0].svg('class="z1"')}${sz[1].svg('class="z2"')}</g>`,
+      `<g class="walk"><g class="wl">${walkerSvg('L', y0 + 34)}</g><g class="wr">${walkerSvg('R', y0 + 34)}</g></g>`,
+    ]
+    const T40 = s => +((s / 40) * 100).toFixed(2)
+    const X = { desk: 102, bed: 34, cup: 151, door: 176, car: 200 }
+    const st = (a, b) => `animation-timing-function:steps(${Math.max(1, Math.round(Math.abs(a - b) / 2))})`
+    const walkPath = [
+      [0, X.desk], [T40(4), X.desk, X.bed], [T40(5), X.bed], [T40(9), X.bed, X.cup], [T40(10.4), X.cup], [T40(14), X.cup, X.bed], [T40(15.4), X.bed],
+      [T40(19), X.bed, X.door], [T40(20.5), X.door, X.car], [T40(21.5), X.car], [T40(35.1), X.car, X.desk], [T40(36.5), X.desk], [100, X.desk],
+    ]
+    css.push(`.act0{animation:act0 40s steps(1) infinite}@keyframes act0{0%{opacity:1}${T40(4)}%{opacity:0}${T40(36.5)}%{opacity:1}}
+.act1{opacity:0;animation:act1 40s steps(1) infinite}@keyframes act1{0%{opacity:0}${T40(5)}%{opacity:1}${T40(9)}%{opacity:0}}
+.act2{opacity:0;animation:act2 40s steps(1) infinite}@keyframes act2{0%{opacity:0}${T40(10.4)}%{opacity:1}${T40(14)}%{opacity:0}}
+.act3{opacity:0;animation:act3 40s steps(1) infinite}@keyframes act3{0%{opacity:0}${T40(15.4)}%{opacity:1}${T40(19)}%{opacity:0}}
+.mugdesk{animation:mugdesk 40s steps(1) infinite}@keyframes mugdesk{0%{opacity:1}${T40(10.4)}%{opacity:0}${T40(14)}%{opacity:1}}
+.walk{animation:walk 40s infinite}
+@keyframes walk{${walkPath.map(([p, v, to]) => `${p}%{transform:translateX(${v}px)${to !== undefined ? `;${st(v, to)}` : ''}}`).join('')}}
+.wl{opacity:0;animation:wl 40s steps(1) infinite}@keyframes wl{0%{opacity:0}${T40(4)}%{opacity:1}${T40(5)}%{opacity:0}${T40(14)}%{opacity:1}${T40(15.4)}%{opacity:0}${T40(35.1)}%{opacity:1}${T40(36.5)}%{opacity:0}}
+.wr{opacity:0;animation:wr 40s steps(1) infinite}@keyframes wr{0%{opacity:0}${T40(9)}%{opacity:1}${T40(10.4)}%{opacity:0}${T40(19)}%{opacity:1}${T40(21.5)}%{opacity:0}}
+.wa{animation:tg .3s steps(1) infinite}.wb{animation:tg .3s steps(1) -.15s infinite}
+.breath{animation:breath 2.4s steps(1) infinite}@keyframes breath{0%{transform:translateY(0)}50%{transform:translateY(-1px)}}
+.pg{animation:bl .9s steps(1) infinite}`)
     body.push(r.svg())
     if (wet) body.push(`<g clip-path="url(#winclip)"><g class="rain">${rain.svg()}</g></g>`)
     body.push(`<g clip-path="url(#scrclip)"><g class="code">${code.svg()}</g></g>`)
-    body.push(steam[0].svg('class="s3a"'), steam[1].svg('class="s3b"'), steam[2].svg('class="s3c"'))
-    body.push(torso.svg(), `<g class="bob">${head.svg()}</g>`, chair.svg())
+    defs.push(`<clipPath id="shipclip"><rect x="${s2.x + 1}" y="${s2.y + 5}" width="10" height="1"/></clipPath>`)
+    body.push(`<g clip-path="url(#shipclip)"><g class="ship">${shipFill.svg()}</g></g>`, shipDone.svg('class="shipok"'))
+    css.push(`.ship{animation:ship 5s infinite}@keyframes ship{0%{transform:translateX(-10px);animation-timing-function:steps(10)}60%{transform:translateX(0)}100%{transform:translateX(0)}}
+.shipok{opacity:0;animation:shipok 5s steps(1) infinite}@keyframes shipok{0%{opacity:0}62%{opacity:1}72%{opacity:0}78%{opacity:1}}`)
+    body.push(`<g class="mugdesk">${mugL.svg()}${steam[0].svg('class="s3a"')}${steam[1].svg('class="s3b"')}${steam[2].svg('class="s3c"')}</g>`)
+    body.push(`<g class="act0">${torso.svg()}<g class="bob">${head.svg()}</g></g>`, chair.svg(), ...actLayers)
     body.push(`<g class="patrol">${robot.svg()}</g>`)
     css.push(`.rain{animation:rain .7s steps(13) infinite}@keyframes rain{from{transform:translateY(0)}to{transform:translateY(26px)}}
 .code{animation:code 7s steps(16) infinite}@keyframes code{from{transform:translateY(0)}to{transform:translateY(-32px)}}
@@ -663,7 +791,7 @@ function tower(scene = { phase: 'night', rain: false }) {
       items.forEach((it, k) => {
         const uy = y + 9 + k * 6
         r.rect(x + 1, uy, w - 2, 6, k % 2 ? '#1f2236' : '#23263c').rect(x + 1, uy, w - 2, 1, '#2f3350')
-        r.text(it, x + 3, uy + 1, '#c9d1ff')
+        r.text(it, x + 3, uy + 1, ['REACT', 'NEXT.JS', 'GO', '.NET', 'DOCKER'].includes(it) ? C.gold : '#c9d1ff')
         const ln = (i * 5 + k) % 4
         leds[ln].rect(x + 35, uy + 3, 1, 1, C.green)
         leds[(ln + 2) % 4].rect(x + 37, uy + 3, 1, 1, k % 2 ? C.amber : C.blue)
@@ -706,13 +834,14 @@ function tower(scene = { phase: 'night', rain: false }) {
     const coin = L()
     scr.forEach(s => coin.rect(s.coin[0], s.coin[1], 2, 1, C.amber))
 
-    const vend = { x: 166, y: y0 + 12, w: 20, h: 44 }
+    const vend = { x: 166, y: y0 + 30, w: 18, h: 26 }
     r.rect(vend.x, vend.y, vend.w, vend.h, '#2c5aa8').frame(vend.x, vend.y, vend.w, vend.h, '#14223f').rect(vend.x + 1, vend.y + 1, vend.w - 2, 1, '#5a8ae0')
-    r.rect(vend.x + 2, vend.y + 3, 12, 28, '#cfe8ff')
+    r.rect(vend.x + 2, vend.y + 3, 11, 7, '#cfe8ff')
     const canCols = ['#ff5f6d', '#ffd166', '#5fe3c0', '#8ab4ff', '#ff8fb8']
-    for (let rr = 0; rr < 5; rr++) for (let cc = 0; cc < 3; cc++) r.rect(vend.x + 3 + cc * 4, vend.y + 4 + rr * 5, 2, 3, canCols[(rr + cc) % 5])
-    r.rect(vend.x + 15, vend.y + 4, 3, 6, '#14223f').rect(vend.x + 16, vend.y + 5, 1, 1, C.green)
-    r.rect(vend.x + 2, vend.y + 34, 12, 5, '#14223f')
+    for (let cc = 0; cc < 3; cc++) r.rect(vend.x + 3 + cc * 4, vend.y + 4, 2, 3, canCols[cc % 5])
+    r.rect(vend.x + 14, vend.y + 3, 3, 5, '#14223f').rect(vend.x + 15, vend.y + 4, 1, 1, C.green)
+    r.rect(vend.x + 2, vend.y + 16, 11, 5, '#14223f')
+    r.rect(vend.x + 2, vend.y + 11, 11, 3, '#14223f').rect(vend.x + 3, vend.y + 12, 2, 1, '#ff5f6d').rect(vend.x + 6, vend.y + 12, 2, 1, '#ffd166').rect(vend.x + 9, vend.y + 12, 2, 1, '#5fe3c0')
 
     const t1 = L(), t2 = L(), t3 = L()
     const s0 = scr[0]
@@ -748,12 +877,36 @@ function tower(scene = { phase: 'night', rain: false }) {
     body.push(r.svg())
     body.push(t1.svg(), `<g class="drop">${t2.svg()}</g>`)
     ring.forEach((l, k) => body.push(l.svg(`class="rg${k}"`)))
-    body.push(m.svg(), `<g class="scroll">${ground.svg()}</g>`, soldierA.svg('class="fa"'), soldierB.svg('class="fb"'))
+    body.push(m.svg(), `<g clip-path="url(#s1clip)"><g class="scroll">${ground.svg()}</g></g>`, soldierA.svg('class="fa"'), soldierB.svg('class="fb"'))
     body.push(`<g class="shot">${bullet.svg()}</g>`, enemy.svg('class="hit"'))
     body.push(h.svg('class="press"'), heartArt.svg('class="heart"'))
     body.push(coin.svg('class="b2"'))
+    const T40b = s => +((s / 40) * 100).toFixed(2)
+    const legs = ['..pppp.....', '..pppp.....', '..pp.pp....', '..pp.pp....', '..pp.pp....', '..pp.pp....', '..pp.pp....', '..pp.pp....', '.kkk.kkk...']
+    const head = ['..hhhh.....', '.hhhhhh....', '.hhhhss....', '.hhhses....', '..hssss....', '...ss......']
+    const idle = [...head, '..bbbb.....', '.bbbbbb....', '.bbbbbb....', '.bbbbbb....', '.Bbbbbb....', '.sbbbbb....', '..bbbb.....', ...legs]
+    const press = [...head, '..bbbb.....', '.bbbbbb....', '.bbbbbbbbbs', '.bbbbbb....', '.Bbbbbb....', '.bbbbbb....', '..bbbb.....', ...legs]
+    const drink = ['..hhhh.....', '.hhhhhh....', '.hhhhssC...', '.hhhsescc..', '..hssssCc..', '...ss.bs...', '..bbbbb....', '.bbbbbb....', '.bbbbbb....', '.bbbbbb....', '.Bbbbbb....', '.bbbbbb....', '..bbbb.....', ...legs]
+    const floorY = y0 + 56
+    const bx = 160, by = floorY - idle.length
+    const frames = [idle, press, drink].map(f => L().sprite(bx, by, f, ME_PAL))
+    const btnLit = L().rect(vend.x + 3, vend.y + 12, 2, 1, '#ffffff')
+    const falling = L().rect(vend.x + 7, vend.y + 4, 2, 3, '#ff5f6d').rect(vend.x + 7, vend.y + 4, 2, 1, '#ffd0d4')
+    const atSlot = L().rect(vend.x + 6, vend.y + 18, 3, 2, '#ff5f6d').rect(vend.x + 6, vend.y + 18, 3, 1, '#ffd0d4')
+    defs.push(`<clipPath id="glassclip"><rect x="${vend.x + 2}" y="${vend.y + 3}" width="11" height="7"/></clipPath>`)
+    body.push(frames[0].svg('class="by0"'), frames[1].svg('class="by1"'), frames[2].svg('class="by2"'))
+    body.push(btnLit.svg('class="by1"'), `<g clip-path="url(#glassclip)"><g class="can">${falling.svg()}</g></g>`, atSlot.svg('class="slot"'))
+    body.push(`<g class="walk1"><g class="w1l">${walkerSvg('L', floorY - 22)}</g><g class="w1r">${walkerSvg('R', floorY - 22)}</g></g>`)
+    const W1 = { car: 200, vend: 160 }
+    css.push(`.by0{opacity:0;animation:by0 40s steps(1) infinite}@keyframes by0{0%{opacity:0}${T40b(27)}%{opacity:1}${T40b(29)}%{opacity:0}}
+.by1{opacity:0;animation:by1 40s steps(1) infinite}@keyframes by1{0%{opacity:0}${T40b(25.6)}%{opacity:1}${T40b(27)}%{opacity:0}}
+.by2{opacity:0;animation:by2 40s steps(1) infinite}@keyframes by2{0%{opacity:0}${T40b(29)}%{opacity:1}${T40b(31)}%{opacity:0}}
+.can{opacity:0;animation:can 40s infinite}@keyframes can{0%{opacity:0;transform:translateY(0)}${T40b(27)}%{opacity:1;transform:translateY(0);animation-timing-function:steps(3)}${T40b(28.4)}%{opacity:1;transform:translateY(3px)}${T40b(28.5)}%{opacity:0;transform:translateY(3px)}100%{opacity:0;transform:translateY(3px)}}
+.slot{opacity:0;animation:slot 40s steps(1) infinite}@keyframes slot{0%{opacity:0}${T40b(28.4)}%{opacity:1}${T40b(29)}%{opacity:0}}
+.walk1{animation:walk1 40s infinite}@keyframes walk1{0%{transform:translateX(${W1.car}px)}${T40b(24.6)}%{transform:translateX(${W1.car}px);animation-timing-function:steps(20)}${T40b(25.6)}%{transform:translateX(${W1.vend}px)}${T40b(31)}%{transform:translateX(${W1.vend}px);animation-timing-function:steps(20)}${T40b(32)}%{transform:translateX(${W1.car}px)}100%{transform:translateX(${W1.car}px)}}
+.w1l{opacity:0;animation:w1l 40s steps(1) infinite}@keyframes w1l{0%{opacity:0}${T40b(24.6)}%{opacity:1}${T40b(25.6)}%{opacity:0}}
+.w1r{opacity:0;animation:w1r 40s steps(1) infinite}@keyframes w1r{0%{opacity:0}${T40b(31)}%{opacity:1}${T40b(32)}%{opacity:0}}`)
     defs.push(`<clipPath id="s1clip"><rect x="${s1.x}" y="${s1.y}" width="30" height="18"/></clipPath>`)
-    body[body.length - 8] = `<g clip-path="url(#s1clip)"><g class="scroll">${ground.svg()}</g></g>`
     css.push(`.drop{animation:drop 2.4s infinite}
 @keyframes drop{0%{transform:translateY(0);animation-timing-function:steps(3)}60%{transform:translateY(9px)}100%{transform:translateY(9px)}}
 .rg0{animation:rg 1.8s steps(1) infinite}.rg1{animation:rg 1.8s steps(1) -1.2s infinite}.rg2{animation:rg 1.8s steps(1) -.6s infinite}
@@ -787,20 +940,77 @@ function tower(scene = { phase: 'night', rain: false }) {
   lampPost.rect(4, 254, 1, 38, '#2c2a40').rect(4, 254, 7, 1, '#2c2a40').rect(8, 255, 4, 1, P.lamp ? '#fff2a8' : '#8a8a7a')
   if (P.lamp) for (let y = 256; y < 300; y++) for (let x = 2; x < 20; x++) if (Math.abs(x - 10) < (y - 254) * 0.25 && dith(x, y, 0.22)) lampPost.set(x, y, '#ffe9a840')
 
+  const CY = 40
+  const pct = s => +((s / CY) * 100).toFixed(2)
+  const kf = (pairs, unit = 'px', prop = v => `transform:translateY(${v}${unit})`) => pairs.map(([p, v, st]) => `${p}%{${prop(v)}${st ? `;animation-timing-function:steps(${st})` : ''}}`).join('')
   const elev = L()
-  const ex = shaft.x + 3, ey = 104 + 56 - 28
-  elev.rect(ex + 18, ey - 200, 1, 200, '#4a4560').rect(ex + 20, ey - 200, 1, 200, '#3a3550')
-  elev.rect(ex, ey, 24, 28, '#7a7f9e').rect(ex + 2, ey + 3, 20, 23, '#f2d9a0').rect(ex, ey, 24, 2, '#a3a8c6').rect(ex, ey + 26, 24, 2, '#4a4f6e')
-  elev.rect(ex + 17, ey - 2, 5, 2, '#4a4f6e')
-  elev.rect(ex + 2, ey + 3, 20, 1, '#fff6d8').rect(ex + 2, ey + 3, 1, 23, '#d8b878')
-  elev.sprite(ex + 8, ey + 10, ['..rr..', '.rrrr.', '.kcck.', '..ww..', '.wwww.', 'wwwwww', '.w..w.', '.w..w.', '.w..w.'].slice(0, 9), { r: '#5a3fd6', k: '#2a1a14', c: '#e9b48f', w: '#8a6bd6' })
+  const CAR_H = 34
+  const ex = shaft.x + 3, ey = 104 + 56 - CAR_H
+  elev.rect(ex + 18, ey - 200, 1, 197, '#4a4560').rect(ex + 20, ey - 200, 1, 197, '#3a3550')
+  elev.rect(ex + 1, ey - 3, 22, 2, '#4a4f6e').rect(ex + 1, ey - 3, 22, 1, '#6a6f90')
+  elev.disc(ex + 19, ey - 5, 2, '#8a8fb0').set(ex + 19, ey - 5, '#3a3550')
+  for (const [gx, gy] of [[-1, 3], [24, 3], [-1, 26], [24, 26]]) elev.rect(ex + gx, ey + gy, 1, 4, '#8a8fb0')
+  elev.rect(ex, ey, 24, CAR_H, '#6a6f90').rect(ex, ey, 24, 1, '#a3a8c6').rect(ex, ey + CAR_H - 3, 24, 2, '#4a4f6e').rect(ex, ey + CAR_H - 1, 24, 1, '#2e3248')
+  elev.rect(ex + 1, ey + 1, 1, CAR_H - 3, '#8a8fb0').rect(ex + 22, ey + 1, 1, CAR_H - 3, '#4a4f6e')
+  const inside = { x: ex + 2, y: ey + 3, w: 20, h: CAR_H - 6 }
+  elev.rect(inside.x, inside.y, inside.w, inside.h, (x, y) => (dith(x, y, (y - inside.y) / 50) ? '#e3c486' : '#f2d9a0'))
+  elev.rect(inside.x, inside.y, inside.w, 1, '#fff6d8').rect(inside.x + 6, inside.y, 8, 1, '#ffffff')
+  elev.rect(inside.x, inside.y + 14, inside.w, 1, '#b08850')
+  elev.rect(inside.x, inside.y + inside.h - 2, inside.w, 2, '#8a6a4a')
+  elev.sprite(inside.x + 14, inside.y + inside.h - 7, ['k...k', 'kkkkk', 'kekek', 'kkkkk', '.kkk.'], { k: '#1a1420', e: '#c6f56a' })
+  const meRide = { h: '#24161a', s: '#e9b48f', e: '#1a1020', b: '#3d7fb8', B: '#2b5d8a', p: '#2a2a44', k: '#151522' }
+  const riderRows = [
+    '.....hhhh..', '....hhhhhh.', '....sshhhh.', '....seshhh.', '....sssshh.', '......ss...',
+    '.....bbbb..', '....bbbbbb.', '....bbbbbb.', '....bbbbbb.', '....bbbbbB.', '....bbbbbs.', '.....bbbb..',
+    '.....pppp..', '.....pppp..', '......pp...', '......pp...', '......pp...', '......pp...', '......pp...', '......pp...', '.....kkkk..',
+  ]
+  const rider = L().sprite(inside.x - 3, inside.y + inside.h - 2 - riderRows.length, riderRows, meRide)
+  const doorL = L(), doorR = L()
+  const dh = inside.h - 2
+  doorL.rect(inside.x, inside.y, 10, dh, '#b9bed8').rect(inside.x + 9, inside.y, 1, dh, '#8a8fb0').rect(inside.x + 2, inside.y + 4, 1, dh - 10, '#dde1f2')
+  doorR.rect(inside.x + 10, inside.y, 10, dh, '#b9bed8').rect(inside.x + 10, inside.y, 1, dh, '#8a8fb0').rect(inside.x + 17, inside.y + 4, 1, dh - 10, '#dde1f2')
+  defs.push(`<clipPath id="carclip"><rect x="${inside.x}" y="${inside.y}" width="${inside.w}" height="${inside.h}"/></clipPath>`)
+  const stops = [[7.4, 9.6], [20, 21.8], [24.2, 25.8], [30.5, 32.4], [34.7, 36.6]]
+  const doorKf = d => {
+    const pairs = [[0, 0]]
+    for (const [a, b] of stops) pairs.push([pct(a), 0, 5], [pct(a + 0.4), d], [pct(b - 0.4), d, 5], [pct(b), 0])
+    pairs.push([100, 0])
+    return kf(pairs, 'px', v => `transform:translateX(${v}px)`)
+  }
+  css.push(`.dl{animation:dl ${CY}s infinite}.dr{animation:dr ${CY}s infinite}@keyframes dl{${doorKf(-10)}}@keyframes dr{${doorKf(10)}}`)
+  css.push(`.rider{opacity:0;animation:rider ${CY}s steps(1) infinite}@keyframes rider{0%{opacity:0}${pct(21.5)}%{opacity:1}${pct(24.6)}%{opacity:0}${pct(32)}%{opacity:1}${pct(35.1)}%{opacity:0}}`)
+  const liftPath = [[0, 0], [pct(5), 0, 32], [pct(7), 64], [pct(10), 64, 32], [pct(12), 0], [pct(22), 0, 64], [pct(24), 128], [pct(32.5), 128, 64], [pct(34.5), 0], [100, 0]]
+  css.push(`.lift{animation:lift ${CY}s infinite}.cw{animation:cw ${CY}s infinite}@keyframes lift{${kf(liftPath)}}@keyframes cw{${kf(liftPath.map(([p, v, s]) => [p, -v, s]))}}`)
+
+  const liftExtras = []
+  const atFloor = [
+    `0%{opacity:1}${pct(5)}%{opacity:0}${pct(12)}%{opacity:1}${pct(22)}%{opacity:0}${pct(34.5)}%{opacity:1}`,
+    `0%{opacity:0}${pct(7)}%{opacity:1}${pct(10)}%{opacity:0}`,
+    `0%{opacity:0}${pct(24)}%{opacity:1}${pct(32.5)}%{opacity:0}`,
+  ]
+  const arrive = [[12, 34.5], [7], [24]]
+  floors.forEach((y0, k) => {
+    const lit = L()
+    lit.rect(shaft.x + 3, y0 + 4, 13, 9, '#3a2f5a').frame(shaft.x + 3, y0 + 4, 13, 9, C.gold).text(`${3 - k}F`, shaft.x + 6, y0 + 6, '#fff4d6')
+    lit.set(187, y0 + 37, C.green).set(187, y0 + 38, '#3a9a4a')
+    liftExtras.push(lit.svg(`class="fl${k}"`))
+    css.push(`.fl${k}{animation:fl${k} ${CY}s steps(1) infinite}@keyframes fl${k}{${atFloor[k]}}`)
+    const ding = L().sprite(shaft.x + 17, y0 + 5, ['..y..', '.yyy.', '.yyy.', 'yyyyy', '..y..'], { y: C.gold })
+    liftExtras.push(ding.svg(`class="dg${k}"`))
+    css.push(`.dg${k}{opacity:0;animation:dg${k} ${CY}s steps(1) infinite}@keyframes dg${k}{0%{opacity:0}${arrive[k].map(t => `${pct(t)}%{opacity:1}${pct(t + 1.2)}%{opacity:0}`).join('')}}`)
+  })
+  const wc = { x: mach.x + 7, y: mach.y + 8 }
+  const spokeA = L(), spokeB = L()
+  for (let d = -2; d <= 2; d++) spokeA.set(wc.x + d, wc.y, '#8a8fb0').set(wc.x, wc.y + d, '#8a8fb0')
+  for (const d of [-2, -1, 1, 2]) spokeB.set(wc.x + d, wc.y + d, '#8a8fb0').set(wc.x + d, wc.y - d, '#8a8fb0')
+  liftExtras.push(spokeA.svg(), `<g class="mv"><g class="spin">${spokeB.svg()}</g></g>`)
+  css.push(`.mv{opacity:0;animation:mv ${CY}s steps(1) infinite}@keyframes mv{0%{opacity:0}${[[5, 7], [10, 12], [22, 24], [32.5, 34.5]].map(([a, b]) => `${pct(a)}%{opacity:1}${pct(b)}%{opacity:0}`).join('')}}
+.spin{animation:tg .25s steps(1) infinite}@keyframes tg{0%{opacity:1}50%{opacity:0}}`)
   const cw = L()
   cw.rect(shaft.x + 24, 270 - 200, 1, 200, '#3a3550').rect(shaft.x + 22, 270, 5, 14, '#55597a').rect(shaft.x + 22, 270, 5, 1, '#7a7f9e')
   defs.push(`<clipPath id="shaftclip"><rect x="${shaft.x}" y="104" width="${shaft.w}" height="188"/></clipPath>`)
-  body.push(`<g clip-path="url(#shaftclip)"><g class="lift">${elev.svg()}</g><g class="cw">${cw.svg()}</g></g>`)
-  css.push(`.lift{animation:lift 13s infinite}.cw{animation:cw 13s infinite}
-@keyframes lift{0%{transform:translateY(0)}15%{transform:translateY(0);animation-timing-function:steps(32)}25%{transform:translateY(64px)}40%{transform:translateY(64px);animation-timing-function:steps(32)}50%{transform:translateY(128px)}65%{transform:translateY(128px);animation-timing-function:steps(64)}85%{transform:translateY(0)}100%{transform:translateY(0)}}
-@keyframes cw{0%{transform:translateY(0)}15%{transform:translateY(0);animation-timing-function:steps(32)}25%{transform:translateY(-64px)}40%{transform:translateY(-64px);animation-timing-function:steps(32)}50%{transform:translateY(-128px)}65%{transform:translateY(-128px);animation-timing-function:steps(64)}85%{transform:translateY(0)}100%{transform:translateY(0)}}`)
+  body.push(`<g clip-path="url(#shaftclip)"><g class="lift">${elev.svg()}${rider.svg('class="rider"')}<g clip-path="url(#carclip)"><g class="dl">${doorL.svg()}</g><g class="dr">${doorR.svg()}</g></g></g><g class="cw">${cw.svg()}</g></g>`)
+  body.push(...liftExtras)
 
   body.push(street.svg(), lampPost.svg())
   body.push(`<g class="car">${car.svg()}</g>`)
@@ -808,7 +1018,7 @@ function tower(scene = { phase: 'night', rain: false }) {
 @keyframes car{0%{transform:translateX(-30px);animation-timing-function:steps(90)}22%{transform:translateX(250px)}100%{transform:translateX(250px)}}`)
 
   const cats = L()
-  const shelfTop = 104 + 12
+  const shelfTop = 104 + 30
   cats.sprite(164, shelfTop - 5, [
     '.o.o........',
     '.ooo...ssoo.',
@@ -840,10 +1050,15 @@ function tower(scene = { phase: 'night', rain: false }) {
     '...kk...kk..',
     '...dd...dd..',
   ], walkPal)
-  body.push(`<g class="stroll">${catA.svg('class="fa"')}${catB.svg('class="fb"')}</g>`)
-  css.push('.stroll{animation:stroll 18s infinite}@keyframes stroll{0%{transform:translateX(0);animation-timing-function:steps(70)}45%{transform:translateX(140px)}100%{transform:translateX(140px)}}')
+  const catFlip = rows => rows.map(r => [...r].reverse().join(''))
+  const catRows = [['.........d.d', 'd........kkk', '.d.kkkkkkkek', '..kkkkkkkkkp', '..kkkkkkkk..', '..k.k...k.k.', '..d.d...d.d.'], ['.........d.d', 'd........kkk', '.d.kkkkkkkek', '..kkkkkkkkkp', '..kkkkkkkk..', '...kk...kk..', '...dd...dd..']]
+  const catL = catRows.map(r => L().sprite(20, walkY, catFlip(r), walkPal))
+  body.push(`<g class="stroll"><g class="cr">${catA.svg('class="wa"')}${catB.svg('class="wb"')}</g><g class="cl">${catL[0].svg('class="wa"')}${catL[1].svg('class="wb"')}</g></g>`)
+  css.push(`.stroll{animation:stroll 24s infinite}@keyframes stroll{0%{transform:translateX(0);animation-timing-function:steps(70)}42%{transform:translateX(140px)}50%{transform:translateX(140px);animation-timing-function:steps(70)}92%{transform:translateX(0)}100%{transform:translateX(0)}}
+.cr{animation:cr 24s steps(1) infinite}@keyframes cr{0%{opacity:1}46%{opacity:0}96%{opacity:1}}
+.cl{opacity:0;animation:cl 24s steps(1) infinite}@keyframes cl{0%{opacity:0}46%{opacity:1}96%{opacity:0}}`)
 
-  const vendCat = L().sprite(170, 232 + 12 - 8, [
+  const vendCat = L().sprite(169, 232 + 30 - 8, [
     '.w...w..',
     '.ww.ww..',
     '.wwwww..',
@@ -853,8 +1068,8 @@ function tower(scene = { phase: 'night', rain: false }) {
     '.wwwooo.',
     '.wwwwww.',
   ], { w: '#f4f0f8', k: '#1a1020', p: '#f2a0b0', o: '#e8964a' })
-  const vTailA = L().sprite(176, 232 + 12 - 6, ['..o', '.o.', 'o..', 'o..'], { o: '#e8964a' })
-  const vTailB = L().sprite(176, 232 + 12 - 4, ['...o', '..o.', '.o..'], { o: '#e8964a' })
+  const vTailA = L().sprite(175, 232 + 30 - 6, ['..o', '.o.', 'o..', 'o..'], { o: '#e8964a' })
+  const vTailB = L().sprite(175, 232 + 30 - 4, ['...o', '..o.', '.o..'], { o: '#e8964a' })
   body.push(vendCat.svg(), vTailA.svg('class="fa"'), vTailB.svg('class="fb"'))
 
   if (wet) {
@@ -1157,10 +1372,54 @@ function graph() {
   const css = [
     ...segs.map((_, k) => { const a = (((0.4 + k * 0.07) / CYCLE) * 100).toFixed(2); return `.s${k}{animation:s${k} ${CYCLE}s steps(1) infinite}@keyframes s${k}{0%{opacity:0}${a}%{opacity:1}97%{opacity:1}}` }),
     `.ping{animation:ping 1.2s steps(1) infinite}@keyframes ping{0%{opacity:1}50%{opacity:0}}`,
+    '.tip,.hl{opacity:0;pointer-events:none}.day:hover .tip,.day:hover .hl{opacity:1}.day{cursor:crosshair}',
   ].join('')
-  const body = r.svg() + segs.map((l, k) => l.svg(`class="s${k}"`)).join('') + ping.svg('class="ping"')
+  const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
+  const colW = Math.ceil(box.w / days.length)
+  const hover = days.map(([date, c], i) => {
+    const [x, y] = pts[i]
+    const label = date ? `${MON[Number(date.slice(5, 7)) - 1]} ${Number(date.slice(8, 10))} · ${c}` : `${c}`
+    const w = tw(label) + 4
+    const tx = Math.max(box.x - 2, Math.min(box.x + box.w - w + 2, x - Math.floor(w / 2)))
+    const ty = y - 12 < box.y - 4 ? y + 4 : y - 12
+    const tip = L().rect(tx, ty, w, 9, '#0c0a22').frame(tx, ty, w, 9, C.gold).text(label, tx + 2, ty + 2, '#fff4d6')
+    const hl = L()
+    for (let yy = box.y; yy < bottom; yy += 2) hl.set(x, yy, '#ffd166')
+    hl.rect(x - 2, y - 2, 5, 5, '#fff4d6').rect(x - 1, y - 1, 3, 3, C.gold)
+    return `<g class="day"><title>${date}: ${c} contributions</title><rect x="${x - Math.floor(colW / 2)}" y="${box.y - 4}" width="${colW}" height="${box.h + 8}" fill="transparent" pointer-events="all"/>${hl.svg('class="hl"')}${tip.svg('class="tip"')}</g>`
+  }).join('')
+  const body = r.svg() + segs.map((l, k) => l.svg(`class="s${k}"`)).join('') + ping.svg('class="ping"') + hover
   const defs = ''
   return doc(W, H, 4, `Pixel line graph of my GitHub contributions over the last 31 days, ${total} in total.`, defs, css, body)
+}
+
+function visits() {
+  const W = 136, H = 24
+  const r = L()
+  r.rect(1, 0, W - 2, H, C.ink).rect(0, 1, W, H - 2, C.ink)
+  r.rect(2, 1, W - 4, H - 2, '#cbb8ff').rect(1, 2, W - 2, H - 4, '#cbb8ff')
+  r.rect(3, 3, W - 6, H - 6, '#5a4a9a')
+  r.rect(4, 4, W - 8, H - 8, (x, y) => (y % 2 === 0 ? '#120f2b' : '#151233'))
+  r.sprite(9, 9, ['.###.', '#.#.#', '.###.'].map(s => s.replace(/#/g, 'e')), { e: C.teal })
+  r.text('VISITORS', 17, 9, C.gold)
+  const n = Number.isFinite(data.visits) ? data.visits : null
+  const digits = n === null ? '------' : String(n).padStart(6, '0')
+  const x0 = W - 8 - digits.length * 9 + 1
+  const box = i => ({ x: x0 + i * 9, y: 6 })
+  for (let i = 0; i < digits.length; i++) {
+    const b = box(i)
+    r.rect(b.x, b.y, 8, 12, '#0c0a22').frame(b.x, b.y, 8, 12, '#3a3060')
+    if (i < digits.length - 1) r.text(digits[i], b.x + 2, b.y + 3, '#fff4d6', F5, 1)
+    r.rect(b.x + 1, b.y + 6, 6, 1, '#00000080')
+  }
+  const last = box(digits.length - 1)
+  const cur = digits[digits.length - 1]
+  const prev = n === null ? '-' : String((n + 9) % 10)
+  const roll = L().text(prev, last.x + 2, last.y + 3, '#fff4d6', F5, 1).text(cur, last.x + 2, last.y + 15, C.gold, F5, 1)
+  const defs = `<clipPath id="vclip"><rect x="${last.x + 1}" y="${last.y + 1}" width="6" height="10"/></clipPath>`
+  const css = '.roll{animation:roll .6s steps(6) .6s both}@keyframes roll{from{transform:translateY(0)}to{transform:translateY(-12px)}}'
+  const body = r.svg() + `<g clip-path="url(#vclip)"><g class="roll">${roll.svg()}</g></g>` + L().rect(last.x + 1, last.y + 6, 6, 1, '#00000080').svg()
+  return doc(W, H, 4, `${n === null ? 'Profile' : n.toLocaleString('en-US')} profile visitors`, defs, css, body)
 }
 
 const MAKERS = {
@@ -1169,6 +1428,7 @@ const MAKERS = {
   'about.svg': () => about(),
   'stats.svg': () => stats(),
   'graph.svg': () => graph(),
+  'visits.svg': () => visits(),
   'btn-portfolio.svg': () => button('PORTFOLIO', ICONS.globe, '#ffc65c', '#c98a2a'),
   'btn-linkedin.svg': () => button('LINKEDIN', ICONS.linkedin, '#5fe3c8', '#2fa892'),
   'btn-email.svg': () => button('EMAIL', ICONS.mail, '#ff8fb8', '#c95a86'),
