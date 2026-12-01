@@ -446,7 +446,8 @@ function tower(scene = { phase: 'night', rain: false }) {
   const signPtr = pointer(subX + tw(sub) - 4, board.y + 7, 'sp', 2.5)
   body.push(signPtr.svg)
   css.push(signPtr.css)
-  const role = 'FULLSTACK DEVELOPER'
+  const roleParts = [['FULLSTACK DEV', C.gold], ['AI ENGINEER', C.teal], ['DEVOPS', '#ff8fc0']]
+  const role = roleParts.map(([t]) => t).join(' · ')
   const cxSign = board.x + Math.floor(board.w / 2)
   const b2 = { w: tw(role) + 12, h: 10, y: board.y + board.h + 2 }
   b2.x = cxSign - Math.floor(b2.w / 2)
@@ -464,7 +465,7 @@ function tower(scene = { phase: 'night', rain: false }) {
   for (const x of [b2.x + 4, b2.x + b2.w - 5]) pl.rect(x, board.y + board.h, 1, 2, '#55497f')
   for (const x of [b3.x + 6, b3.x + b3.w - 7]) pl.rect(x, b2.y + b2.h, 1, 2, '#55497f')
   pl.rect(b2.x, b2.y, b2.w, b2.h, '#191335').frame(b2.x, b2.y, b2.w, b2.h, '#3d3563').rect(b2.x, b2.y, b2.w, 1, '#5a4c86')
-  pl.text(role, b2.x + 6, b2.y + 3, '#4a3a1a')
+  pl.text(role, b2.x + 6, b2.y + 3, '#3a3050')
   pl.rect(b3.x, b3.y, b3.w, b3.h, '#120b22').frame(b3.x, b3.y, b3.w, b3.h, '#3d3563').rect(b3.x, b3.y, b3.w, 1, '#5a4c86')
   const chipLit = []
   let cxp = b3.x + 2
@@ -477,9 +478,15 @@ function tower(scene = { phase: 'night', rain: false }) {
     cxp += w + 2
   })
   body.push(pl.svg())
-  const roleOn = L().text(role, b2.x + 6, b2.y + 3, C.gold)
-  body.push(`<g class="roleOn"><g filter="url(#glow2)" opacity=".85">${roleOn.svg()}</g>${roleOn.svg()}</g>`, ...chipLit)
-  css.push(`.roleOn{animation:on 1s steps(1) 2.6s both}
+  let rpx = b2.x + 6
+  const roleLit = roleParts.map(([t, col], i) => {
+    const l = L().text(t, rpx, b2.y + 3, col)
+    if (i < roleParts.length - 1) l.text('·', rpx + (t.length + 1) * 4, b2.y + 3, '#8f86cf')
+    rpx += (t.length + 3) * 4
+    return `<g class="role role${i}"><g filter="url(#glow2)" opacity=".85">${l.svg()}</g>${l.svg()}</g>`
+  })
+  body.push(...roleLit, ...chipLit)
+  css.push(`.role{animation:on 1s steps(1) both}.role0{animation-delay:2.6s}.role1{animation-delay:3s}.role2{animation-delay:3.4s}
 .chip{opacity:.25;animation:chip 3s steps(1) infinite}${STACK.map((_, i) => `.chip${i}{animation-delay:${(i * 0.3).toFixed(1)}s}`).join('')}
 @keyframes chip{0%{opacity:1}20%{opacity:.25}}`)
   const beacon = L().rect(mach.x + 12, 46, 3, 2, C.red)
@@ -1084,7 +1091,7 @@ function tower(scene = { phase: 'night', rain: false }) {
     css.push('.pour{animation:pour .6s steps(12) infinite}@keyframes pour{from{transform:translateY(0)}to{transform:translateY(48px)}}')
   }
   const when = { night: 'night', dusk: 'dusk', day: 'daytime' }[scene.phase]
-  return doc(W, H, 4, `Pixel art ${when}${wet ? ', rainy' : ''} scene of a building. A neon sign on the roof reads Marvel Collin, marvelcollin.com. Inside: a desk floor with a sleeping cat, a server room listing the tech stack with live GitHub stats, and an arcade with three game cabinets.`, defs.join(''), css.join('\n'), body.join(''))
+  return doc(W, H, 4, `Pixel art ${when}${wet ? ', rainy' : ''} scene of a building. A neon sign on the roof reads Marvel Collin, marvelcollin.com, fullstack developer, AI engineer and DevOps. Inside: a desk floor with a sleeping cat, a server room listing the tech stack with live GitHub stats, and an arcade with three game cabinets.`, defs.join(''), css.join('\n'), body.join(''))
 }
 
 function about() {
