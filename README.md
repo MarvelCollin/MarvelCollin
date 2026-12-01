@@ -8,7 +8,7 @@
 <a href="https://www.linkedin.com/in/marvel-collin-0244a21ba/"><img src="https://marvelcollin-readme.vercel.app/api/btn-linkedin.svg?v=2" width="31%" alt="LinkedIn" /></a>
 <a href="mailto:marvelcollin7@outlook.com"><img src="https://marvelcollin-readme.vercel.app/api/btn-email.svg?v=2" width="31%" alt="Email" /></a>
 
-<img src="https://marvelcollin-readme.vercel.app/api/stats.svg?v=2" width="100%" alt="My GitHub rank and stats: stars, commits, pull requests, issues, reviews, repos contributed to and followers" />
+<img src="https://marvelcollin-readme.vercel.app/api/stats.svg?v=3" width="100%" alt="My GitHub rank and stats: stars, commits, pull requests, issues, reviews, repos contributed to and followers" />
 
 <a href="https://github.com/MarvelCollin/tetriMosuV"><img src="https://marvelcollin-readme.vercel.app/api/card-tetrimosuv.svg?v=2" width="49%" alt="tetriMosuV: 3D Tetris meets osu!, playable in the browser" /></a>
 <a href="https://github.com/MarvelCollin/ClaudeDeck"><img src="https://marvelcollin-readme.vercel.app/api/card-claudedeck.svg?v=2" width="49%" alt="ClaudeDeck: switch Claude accounts and watch live usage" /></a>
