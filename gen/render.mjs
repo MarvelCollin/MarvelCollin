@@ -1419,7 +1419,7 @@ function visits() {
   const defs = `<clipPath id="vclip"><rect x="${last.x + 1}" y="${last.y + 1}" width="6" height="10"/></clipPath>`
   const css = '.roll{animation:roll .6s steps(6) .6s both}@keyframes roll{from{transform:translateY(0)}to{transform:translateY(-12px)}}'
   const body = r.svg() + `<g clip-path="url(#vclip)"><g class="roll">${roll.svg()}</g></g>` + L().rect(last.x + 1, last.y + 6, 6, 1, '#00000080').svg()
-  return doc(W, H, 4, `${n === null ? 'Profile' : n.toLocaleString('en-US')} profile visitors`, defs, css, body)
+  return doc(W, H, 4, n === null ? 'Profile visitors' : `${n.toLocaleString('en-US')} profile visitors`, defs, css, body)
 }
 
 const MAKERS = {
