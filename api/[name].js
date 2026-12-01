@@ -27,6 +27,7 @@ export default async function handler(req, res) {
     return
   }
   res.setHeader('content-type', 'image/svg+xml; charset=utf-8')
-  res.setHeader('cache-control', live ? 'public, max-age=1800, s-maxage=3600, stale-while-revalidate=86400' : 'public, max-age=60, s-maxage=300')
+  const ttl = name === 'tower.svg' ? 'public, max-age=300, s-maxage=600, stale-while-revalidate=300' : 'public, max-age=1800, s-maxage=3600, stale-while-revalidate=86400'
+  res.setHeader('cache-control', live ? ttl : 'public, max-age=60, s-maxage=300')
   res.status(200).send(svg)
 }

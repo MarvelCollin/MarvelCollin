@@ -152,7 +152,71 @@ const C = {
   wood: '#9a6644', woodDark: '#6e452e', woodLight: '#bb8357',
 }
 
-function tower() {
+const PALETTES = {
+  night: {
+    sky: [[0, '#0c0a22'], [22, '#120f35'], [42, '#1a1549'], [60, '#231a5a'], [76, '#2e1f66'], [90, '#3b2474']],
+    skyRain: [[0, '#0d0e1b'], [22, '#121424'], [42, '#181b2e'], [60, '#1e2238'], [76, '#252942'], [90, '#2d314c']],
+    halo: '#2f2a78', far: '#211a54', near: '#171240', nearTop: '#221a52', side: '#120e2c', sideTop: '#211a4d',
+    win: [[0.1, '#c98a45'], [0.14, '#4fb5b0']], blink: 0.16, sideWin: [['#e3a24f', '#b97b3a'], ['#58c6bd', '#3e9690'], ['#1d1842', '#1d1842']],
+    cloud: { l: '#3a3186', b: '#2a2368', d: '#211b55' }, ceiling: ['#1b1d2e', '#23263a'], rain: '#7f8bc9',
+    view: ['#1a1650', '#2b1f62', '#0f0b2c'], viewWin: ['#d99a4c', '#4fb5b0'], lamp: true,
+  },
+  dusk: {
+    sky: [[0, '#2a2160'], [22, '#46307c'], [42, '#74408c'], [60, '#b0567f'], [76, '#e07c68'], [90, '#f4ab68']],
+    skyRain: [[0, '#2a2538'], [22, '#352d45'], [42, '#423552'], [60, '#553f5c'], [76, '#694a64'], [90, '#7d566c']],
+    halo: '#f0a070', far: '#5a3a74', near: '#3a2756', nearTop: '#4a3266', side: '#2a1d44', sideTop: '#3a2a5a',
+    win: [[0.08, '#f0b060'], [0.1, '#6fd0c8']], blink: 0.12, sideWin: [['#f0b060', '#c98a45'], ['#6fd0c8', '#4fb5b0'], ['#33264f', '#33264f']],
+    cloud: { l: '#ffb38a', b: '#c86a86', d: '#8a4a7a' }, ceiling: ['#3b3048', '#4a3d58'], rain: '#c9a6c8',
+    view: ['#b0567f', '#e07c68', '#3a2756'], viewWin: ['#f0b060', '#6fd0c8'], lamp: true,
+  },
+  day: {
+    sky: [[0, '#3f8fdc'], [22, '#55a1e5'], [42, '#6db3ee'], [60, '#88c4f2'], [76, '#a4d4f5'], [90, '#c0e2f7']],
+    skyRain: [[0, '#5a6678'], [22, '#677386'], [42, '#748093'], [60, '#828ca0'], [76, '#9099ab'], [90, '#9ea6b6']],
+    halo: '#cfe8fb', far: '#8ea4cc', near: '#6c7eac', nearTop: '#7e91bf', side: '#4b5683', sideTop: '#5c6896',
+    win: [[0.12, '#c4dbf5'], [0.14, '#e8f2fc']], blink: 0, sideWin: [['#a9c6ea', '#8fb0dc'], ['#d8e8f8', '#a9c6ea'], ['#3e4874', '#3e4874']],
+    cloud: { l: '#ffffff', b: '#eef4fb', d: '#c9d9ee' }, ceiling: ['#7b8597', '#8a94a6'], rain: '#e6eef8',
+    view: ['#88c4f2', '#a4d4f5', '#6c7eac'], viewWin: ['#c4dbf5', '#e8f2fc'], lamp: false,
+  },
+}
+
+export function sceneAt(date = new Date()) {
+  const h = (date.getUTCHours() + 7) % 24
+  const phase = h >= 19 || h < 5 ? 'night' : h < 7 || h >= 17 ? 'dusk' : 'day'
+  const key = new Date(date.getTime() + 7 * 3600e3).toISOString().slice(0, 13)
+  let seed = 0
+  for (const ch of key) seed = (seed * 31 + ch.charCodeAt(0)) | 0
+  return { phase, rain: rng(seed)() < 0.3 }
+}
+
+const CURSOR = [
+  '...kk.....',
+  '..kwwk....',
+  '..kwwk....',
+  '..kwwkkkk.',
+  '..kwwkwwkk',
+  'kkkwwwwwwk',
+  'kwkwwwwwwk',
+  'kwwwwwwwwk',
+  '.kwwwwwwwk',
+  '..kwwwwwk.',
+  '..kkkkkkk.',
+]
+
+function pointer(x, y, cls, delay) {
+  const hand = L().sprite(x, y, CURSOR, { k: '#120b22', w: '#ffffff' })
+  const burst = L()
+  for (const [dx, dy] of [[-2, -1], [-3, -1], [6, -1], [7, -1], [2, -3], [2, -4], [-1, -3], [5, -3]]) burst.set(x + 1 + dx, y + dy, '#ffd166')
+  return {
+    svg: `<g class="${cls}">${hand.svg()}</g>${burst.svg(`class="${cls}b"`)}`,
+    css: `.${cls}{animation:${cls} 2.4s ${delay}s infinite}.${cls}b{opacity:0;animation:${cls}b 2.4s steps(1) ${delay}s infinite}
+@keyframes ${cls}{0%{transform:translate(4px,4px);animation-timing-function:steps(4)}35%{transform:translate(0,0);animation-timing-function:steps(1)}45%{transform:translate(0,1px);animation-timing-function:steps(1)}55%{transform:translate(0,0)}85%{transform:translate(0,0);animation-timing-function:steps(4)}100%{transform:translate(4px,4px)}}
+@keyframes ${cls}b{0%{opacity:0}45%{opacity:1}60%{opacity:0}}`,
+  }
+}
+
+function tower(scene = { phase: 'night', rain: false }) {
+  const P = PALETTES[scene.phase]
+  const wet = scene.rain
   const W = 240, H = 312
   const R = rng(11)
   const ri = (a, b) => a + Math.floor(R() * (b - a + 1))
@@ -161,7 +225,7 @@ function tower() {
   const body = []
   const g = L()
 
-  const SKY = [[0, '#0c0a22'], [22, '#120f35'], [42, '#1a1549'], [60, '#231a5a'], [76, '#2e1f66'], [90, '#3b2474']]
+  const SKY = wet ? P.skyRain : P.sky
   const sky = (x, y) => {
     for (let k = 1; k < SKY.length; k++) {
       const b = SKY[k][0]
@@ -174,16 +238,21 @@ function tower() {
   g.rect(0, 0, W, 104, sky)
 
   const moon = { x: 204, y: 21, r: 8 }
-  for (let y = -13; y <= 13; y++) for (let x = -13; x <= 13; x++) {
-    const d = Math.hypot(x, y)
-    if (d > moon.r && d < moon.r + 5 && dith(x + moon.x, y + moon.y, (moon.r + 5 - d) / 9)) g.set(moon.x + x, moon.y + y, '#2f2a78')
+  const orb = scene.phase === 'dusk' ? { x: 200, y: 72, r: 11 } : moon
+  if (!wet) {
+    for (let y = -16; y <= 16; y++) for (let x = -16; x <= 16; x++) {
+      const d = Math.hypot(x, y)
+      if (d > orb.r && d < orb.r + 5 && dith(x + orb.x, y + orb.y, (orb.r + 5 - d) / 9)) g.set(orb.x + x, orb.y + y, P.halo)
+    }
   }
 
+  const starOk = y => !wet && (scene.phase === 'night' || (scene.phase === 'dusk' && y < 24))
   const twinkle = [L(), L(), L()]
   for (let i = 0; i < 80; i++) {
     const x = ri(0, W - 1), y = ri(0, 74)
     if (Math.hypot(x - moon.x, y - moon.y) < 16) continue
     const roll = R()
+    if (!starOk(y)) continue
     if (roll < 0.62) g.set(x, y, y > 50 ? '#5c54a8' : '#8f86cf')
     else if (roll < 0.9) twinkle[i % 3].set(x, y, '#fff4d6')
     else {
@@ -193,47 +262,48 @@ function tower() {
     }
   }
 
-  g.disc(moon.x, moon.y, moon.r, (x, y) => {
-    if ((x - 3) * (x - 3) + (y + 3) * (y + 3) > 90) return '#d8c58e'
-    return '#f6ecca'
-  })
-  for (const [x, y] of [[-3, -2], [-2, -2], [1, 3], [2, 3], [2, 2], [-4, 3], [3, -4]]) g.set(moon.x + x, moon.y + y, '#e3d4a4')
+  if (!wet && scene.phase === 'night') {
+    g.disc(moon.x, moon.y, moon.r, (x, y) => ((x - 3) * (x - 3) + (y + 3) * (y + 3) > 90 ? '#d8c58e' : '#f6ecca'))
+    for (const [x, y] of [[-3, -2], [-2, -2], [1, 3], [2, 3], [2, 2], [-4, 3], [3, -4]]) g.set(moon.x + x, moon.y + y, '#e3d4a4')
+  }
+  if (!wet && scene.phase === 'day') g.disc(orb.x, orb.y, orb.r, (x, y) => (x * x + y * y > (orb.r - 2) ** 2 ? '#ffe27a' : '#fff6c4'))
+  if (!wet && scene.phase === 'dusk') g.disc(orb.x, orb.y, orb.r, (x, y) => (y > 2 ? '#ff9a5a' : y > -3 ? '#ffbe6a' : '#ffd98a'))
 
   const far = L()
   for (let x = 0; x < W;) {
     const w = ri(8, 18), top = ri(68, 84)
-    far.rect(x, top, w, 104 - top, '#211a54')
-    if (R() < 0.3) far.rect(x + ri(2, w - 3), top - ri(2, 5), 1, 5, '#211a54')
+    far.rect(x, top, w, 104 - top, P.far)
+    if (R() < 0.3) far.rect(x + ri(2, w - 3), top - ri(2, 5), 1, 5, P.far)
     x += w
   }
   const near = L()
   const winBlink = L()
   for (let x = -4; x < W;) {
     const w = ri(10, 22), top = ri(78, 92)
-    near.rect(x, top, w, 104 - top, '#171240')
-    near.rect(x, top, w, 1, '#221a52')
+    near.rect(x, top, w, 104 - top, P.near)
+    near.rect(x, top, w, 1, P.nearTop)
     for (let wy = top + 3; wy < 100; wy += 3) for (let wx = x + 2; wx < x + w - 2; wx += 3) {
       const r = R()
-      if (r < 0.1) near.set(wx, wy, '#c98a45')
-      else if (r < 0.14) near.set(wx, wy, '#4fb5b0')
-      else if (r < 0.16) winBlink.set(wx, wy, '#ffcf7a')
+      const hit = P.win.find(([t]) => r < t)
+      if (hit) near.set(wx, wy, hit[1])
+      else if (r < P.blink) winBlink.set(wx, wy, '#ffcf7a')
     }
     x += w + ri(0, 3)
   }
   const side = L()
   const sideBuilding = (x0, w, top) => {
-    side.rect(x0, top, w, 292 - top, '#120e2c')
-    side.rect(x0, top, w, 1, '#211a4d')
+    side.rect(x0, top, w, 292 - top, P.side)
+    side.rect(x0, top, w, 1, P.sideTop)
     for (let y = top + 4; y < 288; y += 5) for (let x = x0 + 1; x < x0 + w - 1; x += 3) {
       const r = R()
-      side.set(x, y, r < 0.18 ? '#e3a24f' : r < 0.24 ? '#58c6bd' : '#1d1842')
-      side.set(x, y + 1, r < 0.18 ? '#b97b3a' : r < 0.24 ? '#3e9690' : '#1d1842')
+      const [a, b] = r < 0.18 ? P.sideWin[0] : r < 0.24 ? P.sideWin[1] : P.sideWin[2]
+      side.set(x, y, a).set(x, y + 1, b)
     }
   }
   sideBuilding(0, 12, 64)
   sideBuilding(228, 12, 58)
 
-  const cloudPal = { l: '#3a3186', b: '#2a2368', d: '#211b55' }
+  const cloudPal = wet ? { l: P.ceiling[1], b: P.ceiling[0], d: P.ceiling[0] } : P.cloud
   const cl1 = L().sprite(0, 0, [
     '...........llll...............',
     '........lllllllll....lll......',
@@ -250,13 +320,24 @@ function tower() {
     'lbbbbbbbbbbbbbbbbl',
     '.ddddddddddddddd..',
   ], cloudPal)
+  const ceiling = L()
+  if (wet) {
+    const cr = rng(41)
+    let edge = 14
+    for (let x = 0; x < W; x++) {
+      if (x % 6 === 0) edge = 12 + Math.floor(cr() * 8)
+      ceiling.rect(x, 0, 1, edge, P.ceiling[0]).set(x, edge, P.ceiling[1])
+      if (dith(x, edge + 1, 0.5)) ceiling.set(x, edge + 1, P.ceiling[1])
+    }
+  }
 
   const shoot = L()
   for (let i = 0; i < 7; i++) shoot.set(60 + i, 10 + Math.floor(i / 2), i > 4 ? '#ffffff' : i > 2 ? '#bdb4f0' : '#6c62b8')
 
   body.push(g.svg())
   body.push(twinkle[0].svg('class="tw1"'), twinkle[1].svg('class="tw2"'), twinkle[2].svg('class="tw3"'))
-  body.push(shoot.svg('class="shoot"'))
+  if (!wet && scene.phase === 'night') body.push(shoot.svg('class="shoot"'))
+  body.push(ceiling.svg())
   body.push(`<g class="cl1" transform="translate(0 30)">${cl1.svg()}</g>`)
   body.push(`<g class="cl2" transform="translate(0 9)">${cl2.svg()}</g>`)
   body.push(far.svg(), near.svg(), winBlink.svg('class="b3"'), side.svg())
@@ -266,7 +347,6 @@ function tower() {
 @keyframes shoot{0%{opacity:0;transform:translate(0,0)}1%{opacity:1}6%{opacity:0;transform:translate(46px,23px)}100%{opacity:0;transform:translate(46px,23px)}}
 .cl1>g{animation:drift 140s steps(300) -60s infinite}.cl2>g{animation:drift 95s steps(300) -20s infinite}
 @keyframes drift{from{transform:translateX(-50px)}to{transform:translateX(250px)}}`)
-
 
   const rig = L()
   const tank = { x: 18, y: 70 }
@@ -286,50 +366,74 @@ function tower() {
   for (let y = 54; y < 84; y += 6) rig.rect(mach.x + 11, y, 5, 1, C.metalDark)
   rig.line(mach.x + 13, 60, mach.x + 6, 84, C.metalDark)
 
-  const board = { x: 40, y: 58, w: 157, h: 11 }
   const sign = 'MARVEL COLLIN'
-  const signX = board.x + Math.floor((board.w - tw(sign, F5, 2)) / 2)
-  const signY = 40
-  for (const px of [48, 88, 128, 168]) {
+  const ADV = 13
+  const signW = (sign.length - 1) * ADV + 12
+  const board = { x: 34, y: 58, w: 172, h: 11 }
+  const signX = board.x + Math.floor((board.w - signW) / 2) + 1
+  const signY = 39
+  const tube = (ch, x0) => {
+    const core = new Set(), edge = new Set()
+    F5.g[ch].split('/').forEach((row, j) => [...row].forEach((b, k) => {
+      if (b === '#') for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) core.add(`${x0 + k * 2 + dx},${signY + j * 2 + dy}`)
+    }))
+    for (const key of core) {
+      const [x, y] = key.split(',').map(Number)
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const n = `${x + dx},${y + dy}`
+        if (!core.has(n)) edge.add(n)
+      }
+    }
+    const pts = set => [...set].map(k => k.split(',').map(Number))
+    return { core: pts(core), edge: pts(edge) }
+  }
+  for (const px of [46, 86, 126, 166, 192]) {
     rig.rect(px, board.y + board.h, 2, 100 - board.y - board.h, '#3d3563').rect(px, board.y + board.h, 1, 100 - board.y - board.h, '#55497f')
   }
-  for (let i = 0; i < 3; i++) {
-    const a = 49 + i * 40, b = a + 40
-    rig.line(a, 70, b, 99, '#2a2350').line(b, 70, a, 99, '#2a2350')
-  }
+  for (const [a, b] of [[47, 87], [87, 127], [127, 167], [167, 193]]) rig.line(a, 70, b, 99, '#2a2350').line(b, 70, a, 99, '#2a2350')
   rig.rect(board.x, board.y, board.w, board.h, '#191335').frame(board.x, board.y, board.w, board.h, '#3d3563')
   rig.rect(board.x, board.y, board.w, 1, '#5a4c86')
-  let lx = signX
-  for (const ch of sign) {
-    if (ch !== ' ') rig.rect(lx + 4, signY + 14, 2, board.y - signY - 14, '#3d3563')
-    lx += 12
-  }
-  rig.text(sign, signX + 1, signY + 1, '#1a0f2a', F5, 2)
-  rig.text(sign, signX, signY, C.pinkOff, F5, 2)
-  const sub = 'FULLSTACK ENGINEER · WEB · AI · TOOLS · GAMES'
-  const subX = board.x + Math.floor((board.w - tw(sub)) / 2)
+  const tubes = [...sign].map((ch, i) => (ch === ' ' ? null : tube(ch, signX + i * ADV)))
+  tubes.forEach((t, i) => {
+    if (!t) return
+    const lx = signX + i * ADV
+    rig.rect(lx + 4, signY + 15, 2, board.y - signY - 15, '#3d3563')
+    t.edge.forEach(([x, y]) => rig.set(x + 1, y + 1, '#120b22'))
+  })
+  tubes.forEach(t => {
+    if (!t) return
+    t.edge.forEach(([x, y]) => rig.set(x, y, '#3b1834'))
+    t.core.forEach(([x, y]) => rig.set(x, y, '#56284f'))
+  })
+  const sub = 'MARVELCOLLIN.COM'
+  const subX = board.x + Math.floor((board.w - tw(sub)) / 2) + 1
   rig.text(sub, subX, board.y + 3, C.tealOff)
   body.push(rig.svg())
 
-  defs.push('<filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.2"/></filter>')
+  defs.push('<filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.4"/></filter>')
   defs.push('<filter id="glow2" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.2"/></filter>')
-  lx = signX
-  ;[...sign].forEach((ch, i) => {
-    if (ch === ' ') { lx += 12; return }
-    const on = L().text(ch, lx, signY, C.pink, F5, 2)
-    const core = L().text(ch, lx, signY, C.pinkCore, F5, 1)
-    const coreLayer = L()
-    F5.g[ch].split('/').forEach((row, j) => [...row].forEach((b, k) => { if (b === '#') coreLayer.set(lx + k * 2, signY + j * 2, '#ffa6cc') }))
-    body.push(`<g class="n n${i}"><g filter="url(#glow)" opacity=".85">${on.svg()}</g>${on.svg()}${coreLayer.svg()}</g>`)
+  tubes.forEach((t, i) => {
+    if (!t) return
+    const lit = L()
+    t.edge.forEach(([x, y]) => lit.set(x, y, '#ff3f93'))
+    t.core.forEach(([x, y]) => lit.set(x, y, '#ffc9e0'))
+    const halo = L()
+    ;[...t.edge, ...t.core].forEach(([x, y]) => halo.set(x, y, '#ff5fa2'))
+    body.push(`<g class="n n${i}"><g filter="url(#glow)" opacity=".9">${halo.svg()}</g>${lit.svg()}</g>`)
     css.push(`.n${i}{animation:on .9s steps(1) ${(0.3 + i * 0.11).toFixed(2)}s both${i === 3 ? ',flick 7s steps(1) 4s infinite' : ''}${i === 10 ? ',flick 9.5s steps(1) 6s infinite' : ''}}`)
-    void core
-    lx += 12
   })
   css.push(`@keyframes on{0%{opacity:0}25%{opacity:1}35%{opacity:.15}55%{opacity:1}100%{opacity:1}}
 @keyframes flick{0%{opacity:1}88%{opacity:1}89%{opacity:.1}91%{opacity:1}93%{opacity:.1}94%{opacity:1}}`)
   const subOn = L().text(sub, subX, board.y + 3, C.teal)
   body.push(`<g class="subOn"><g filter="url(#glow2)" opacity=".8">${subOn.svg()}</g>${subOn.svg()}</g>`)
   css.push('.subOn{animation:on 1s steps(1) 2s both}')
+  const chev = [0, 1, 2].map(k => L().text('>', subX - 18 + k * 5, board.y + 3, C.gold).svg(`class="ch ch${k}"`))
+  body.push(...chev)
+  css.push(`.ch{opacity:.15;animation:chase 1.2s steps(1) infinite}.ch1{animation-delay:.2s}.ch2{animation-delay:.4s}
+@keyframes chase{0%{opacity:1}30%{opacity:.15}}`)
+  const signPtr = pointer(subX + tw(sub) - 4, board.y + 7, 'sp', 2.5)
+  body.push(signPtr.svg)
+  css.push(signPtr.css)
   const beacon = L().rect(mach.x + 12, 46, 3, 2, C.red)
   body.push(`<g class="beacon"><g filter="url(#glow)">${beacon.svg()}</g>${beacon.svg()}</g>`)
   css.push('.beacon{animation:beacon 1.6s steps(1) infinite}@keyframes beacon{0%{opacity:1}50%{opacity:.1}}')
@@ -388,12 +492,12 @@ function tower() {
     r.rect(16, y0 + 56, 174, 4, (x, y) => (y === y0 + 56 ? '#8a6248' : (x + (y % 2) * 6) % 12 === 0 ? '#4e3426' : '#6b4a36'))
     const win = { x: 22, y: y0 + 8, w: 40, h: 30 }
     r.rect(win.x, win.y, win.w, win.h, '#5c4a7e')
-    r.rect(win.x + 2, win.y + 2, win.w - 4, win.h - 4, (x, y) => (y < win.y + 12 ? '#1a1650' : dith(x, y, (y - win.y - 12) / 20) ? '#2b1f62' : '#1a1650'))
+    r.rect(win.x + 2, win.y + 2, win.w - 4, win.h - 4, (x, y) => (y < win.y + 12 ? P.view[0] : dith(x, y, (y - win.y - 12) / 20) ? P.view[1] : P.view[0]))
     const wr = rng(5)
     for (let x = win.x + 2; x < win.x + win.w - 2;) {
       const w = 3 + Math.floor(wr() * 5), top = win.y + 10 + Math.floor(wr() * 10)
-      r.rect(x, top, w, win.y + win.h - 2 - top, '#0f0b2c')
-      for (let yy = top + 2; yy < win.y + win.h - 2; yy += 2) for (let xx = x + 1; xx < x + w - 1; xx += 2) if (wr() < 0.25) r.set(xx, yy, wr() < 0.7 ? '#d99a4c' : '#4fb5b0')
+      r.rect(x, top, w, win.y + win.h - 2 - top, P.view[2])
+      for (let yy = top + 2; yy < win.y + win.h - 2; yy += 2) for (let xx = x + 1; xx < x + w - 1; xx += 2) if (wr() < 0.25) r.set(xx, yy, wr() < 0.7 ? P.viewWin[0] : P.viewWin[1])
       x += w + 1
     }
     r.rect(win.x + 19, win.y + 2, 2, win.h - 4, '#5c4a7e').rect(win.x + 2, win.y + 14, win.w - 4, 1, '#5c4a7e')
@@ -512,7 +616,7 @@ function tower() {
       '..ttttt...',
     ], { y: C.gold, m: '#c9cfe8', M: '#8a8fb0', k: '#1a1830', c: C.teal, t: '#3b3e55', o: '#6a6f8e' })
     body.push(r.svg())
-    body.push(`<g clip-path="url(#winclip)"><g class="rain">${rain.svg()}</g></g>`)
+    if (wet) body.push(`<g clip-path="url(#winclip)"><g class="rain">${rain.svg()}</g></g>`)
     body.push(`<g clip-path="url(#scrclip)"><g class="code">${code.svg()}</g></g>`)
     body.push(steam[0].svg('class="s3a"'), steam[1].svg('class="s3b"'), steam[2].svg('class="s3c"'))
     body.push(torso.svg(), `<g class="bob">${head.svg()}</g>`, chair.svg())
@@ -680,8 +784,8 @@ function tower() {
   street.rect(0, 302, W, 10, '#1a1629')
   for (let x = 4; x < W; x += 16) street.rect(x, 307, 8, 1, '#b9a456')
   const lampPost = L()
-  lampPost.rect(4, 254, 1, 38, '#2c2a40').rect(4, 254, 7, 1, '#2c2a40').rect(8, 255, 4, 1, '#fff2a8')
-  for (let y = 256; y < 300; y++) for (let x = 2; x < 20; x++) if (Math.abs(x - 10) < (y - 254) * 0.25 && dith(x, y, 0.22)) lampPost.set(x, y, '#ffe9a840')
+  lampPost.rect(4, 254, 1, 38, '#2c2a40').rect(4, 254, 7, 1, '#2c2a40').rect(8, 255, 4, 1, P.lamp ? '#fff2a8' : '#8a8a7a')
+  if (P.lamp) for (let y = 256; y < 300; y++) for (let x = 2; x < 20; x++) if (Math.abs(x - 10) < (y - 254) * 0.25 && dith(x, y, 0.22)) lampPost.set(x, y, '#ffe9a840')
 
   const elev = L()
   const ex = shaft.x + 3, ey = 104 + 56 - 28
@@ -703,7 +807,69 @@ function tower() {
   css.push(`.car{animation:car 16s infinite;transform:translateX(-30px)}
 @keyframes car{0%{transform:translateX(-30px);animation-timing-function:steps(90)}22%{transform:translateX(250px)}100%{transform:translateX(250px)}}`)
 
-  return doc(W, H, 4, 'Pixel art night scene of a building. A neon sign on the roof reads Marvel Collin, fullstack engineer. Inside: a desk floor, a server room listing the tech stack with live GitHub stats, and an arcade with three game cabinets.', defs.join(''), css.join('\n'), body.join(''))
+  const cats = L()
+  const shelfTop = 104 + 12
+  cats.sprite(164, shelfTop - 5, [
+    '.o.o........',
+    '.ooo...ssoo.',
+    'ocooc.ooosoo',
+    'owwoooooooooo',
+    '.oooooooooot.',
+  ], { o: '#e8964a', s: '#b8662a', c: '#5a2a14', w: '#fff1dc', t: '#b8662a' })
+  const zz = [L().text('Z', 177, shelfTop - 10, '#c9c3e6'), L().text('Z', 181, shelfTop - 12, '#8f86cf')]
+  body.push(cats.svg(), zz[0].svg('class="z1"'), zz[1].svg('class="z2"'))
+  css.push('.z1{animation:bl 2.4s steps(1) infinite}.z2{animation:bl 2.4s steps(1) -1.2s infinite}')
+
+  const walkPal = { k: '#9aa0bd', d: '#5b5f7a', e: '#c6f56a', p: '#f2a0b0' }
+  const walkY = 168 + 49
+  const catA = L().sprite(20, walkY, [
+    '.........d.d',
+    'd........kkk',
+    '.d.kkkkkkkek',
+    '..kkkkkkkkkp',
+    '..kkkkkkkk..',
+    '..k.k...k.k.',
+    '..d.d...d.d.',
+  ], walkPal)
+  const catB = L().sprite(20, walkY, [
+    '.........d.d',
+    'd........kkk',
+    '.d.kkkkkkkek',
+    '..kkkkkkkkkp',
+    '..kkkkkkkk..',
+    '...kk...kk..',
+    '...dd...dd..',
+  ], walkPal)
+  body.push(`<g class="stroll">${catA.svg('class="fa"')}${catB.svg('class="fb"')}</g>`)
+  css.push('.stroll{animation:stroll 18s infinite}@keyframes stroll{0%{transform:translateX(0);animation-timing-function:steps(70)}45%{transform:translateX(140px)}100%{transform:translateX(140px)}}')
+
+  const vendCat = L().sprite(170, 232 + 12 - 8, [
+    '.w...w..',
+    '.ww.ww..',
+    '.wwwww..',
+    '.wkwkw..',
+    '.wwpww..',
+    '..wwoo..',
+    '.wwwooo.',
+    '.wwwwww.',
+  ], { w: '#f4f0f8', k: '#1a1020', p: '#f2a0b0', o: '#e8964a' })
+  const vTailA = L().sprite(176, 232 + 12 - 6, ['..o', '.o.', 'o..', 'o..'], { o: '#e8964a' })
+  const vTailB = L().sprite(176, 232 + 12 - 4, ['...o', '..o.', '.o..'], { o: '#e8964a' })
+  body.push(vendCat.svg(), vTailA.svg('class="fa"'), vTailB.svg('class="fb"'))
+
+  if (wet) {
+    const drops = L()
+    const dr = rng(77)
+    for (let k = 0; k < 140; k++) {
+      const x = Math.floor(dr() * W), y = Math.floor(dr() * 48)
+      for (let ty = -48; ty < H; ty += 48) drops.set(x, ty + y, P.rain).set(x, ty + y + 1, P.rain)
+    }
+    defs.push(`<clipPath id="outclip"><rect x="0" y="0" width="${W}" height="100"/><rect x="0" y="100" width="12" height="192"/><rect x="228" y="100" width="12" height="192"/><rect x="0" y="292" width="${W}" height="20"/></clipPath>`)
+    body.push(`<g clip-path="url(#outclip)" opacity=".7"><g class="pour">${drops.svg()}</g></g>`)
+    css.push('.pour{animation:pour .6s steps(12) infinite}@keyframes pour{from{transform:translateY(0)}to{transform:translateY(48px)}}')
+  }
+  const when = { night: 'night', dusk: 'dusk', day: 'daytime' }[scene.phase]
+  return doc(W, H, 4, `Pixel art ${when}${wet ? ', rainy' : ''} scene of a building. A neon sign on the roof reads Marvel Collin, marvelcollin.com. Inside: a desk floor with a sleeping cat, a server room listing the tech stack with live GitHub stats, and an arcade with three game cabinets.`, defs.join(''), css.join('\n'), body.join(''))
 }
 
 function about() {
@@ -743,10 +909,8 @@ function about() {
   for (const ex of [3, 10]) shine.rect(pf.x + 3 + ex * 2, pf.y + 3 + 8 * 2, 1, 1, '#ffffff')
 
   const lines = [
-    ["HEY, I'M COLLIN.", C.gold],
-    ['FULLSTACK ENGINEER AT A CAMPUS SOFTWARE LAB', C.text],
-    ['AND A FREELANCER FOR CLIENTS IN 3 COUNTRIES.', C.text],
-    ['BUILDING WEB APPS, AI TOOLS AND MCP SERVERS.', C.text],
+    ["HEY, I'M COLLIN!", C.gold],
+    ["NICE TO MEET YOU, LET'S CONNECT! :3", C.text],
   ]
   const tx = 54
   const txt = L()
@@ -755,7 +919,7 @@ function about() {
   const CYCLE = 30
   let t = 0.6
   lines.forEach(([s, c], i) => {
-    const y = 10 + i * 9
+    const y = 20 + i * 10
     txt.text(s, tx, y, c)
     const dur = s.length * 0.035
     covers.push(`<rect class="cv${i}" x="${tx - 1}" y="${y - 1}" width="${W - tx}" height="7" fill="#151233"/>`)
@@ -769,7 +933,7 @@ function about() {
 .arrow{animation:arrow 1s steps(1) ${t.toFixed(2)}s infinite both}@keyframes arrow{0%{opacity:1;transform:translateY(0)}50%{opacity:1;transform:translateY(1px)}}
 .blink{opacity:0;animation:eye 4.5s steps(1) 1s infinite}@keyframes eye{0%{opacity:0}92%{opacity:1}96%{opacity:0}}`
   const body = r.svg() + shine.svg() + blink.svg('class="blink"') + `<g clip-path="url(#tclip)">${txt.svg()}${covers.join('')}</g>` + arrow.svg('class="arrow"')
-  return doc(W, H, 4, "Hey, I'm Collin. Fullstack engineer at a campus software lab and a freelancer for clients in 3 countries, building web apps, AI tools and MCP servers.", defs, css, body)
+  return doc(W, H, 4, "Hey, I'm Collin! Nice to meet you, let's connect! :3", defs, css, body)
 }
 
 function button(label, icon, face, shade) {
@@ -786,7 +950,8 @@ function button(label, icon, face, shade) {
   for (let y = 1; y < H - 3; y++) for (let k = 0; k < 3; k++) sheen.set(-12 + k + Math.floor((H - y) / 2), y, '#ffffff')
   const defs = `<clipPath id="bclip"><rect x="1" y="1" width="${W - 2}" height="${H - 4}"/></clipPath>`
   const css = `.sh{opacity:.35;animation:sh 5s steps(45) ${(label.length % 3) * 0.7}s infinite}@keyframes sh{0%{transform:translateX(0)}30%{transform:translateX(${W + 14}px)}100%{transform:translateX(${W + 14}px)}}`
-  return doc(W, H, 4, label, defs, css, r.svg() + `<g clip-path="url(#bclip)">${sheen.svg('class="sh"')}</g>`)
+  const ptr = pointer(x0 + iw + 4 + lw - 6, 10, 'bp', 1 + (label.length % 3) * 0.8)
+  return doc(W, H, 4, label, defs, `${css}\n${ptr.css}`, r.svg() + `<g clip-path="url(#bclip)">${sheen.svg('class="sh"')}</g>` + ptr.svg)
 }
 
 const ICONS = {
@@ -880,10 +1045,74 @@ function icon() {
   return doc(W, W, 8, 'MC', '<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter>', '', body)
 }
 
+export function githubRank({ commits = 0, prs = 0, issues = 0, reviews = 0, stars = 0, followers = 0 }) {
+  const exp = x => 1 - 2 ** -x
+  const logn = x => x / (1 + x)
+  const score = 2 * exp(commits / 250) + 3 * exp(prs / 50) + exp(issues / 25) + exp(reviews / 2) + 4 * logn(stars / 50) + logn(followers / 10)
+  const percentile = (1 - score / 12) * 100
+  const levels = ['S', 'A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C']
+  const level = levels[[1, 12.5, 25, 37.5, 50, 62.5, 75, 87.5, 100].findIndex(t => percentile <= t)]
+  return { level, percentile }
+}
+
+function stats() {
+  const W = 240, H = 76
+  const r = L()
+  r.rect(1, 0, W - 2, H, C.ink).rect(0, 1, W, H - 2, C.ink)
+  r.rect(2, 1, W - 4, H - 2, '#cbb8ff').rect(1, 2, W - 2, H - 4, '#cbb8ff')
+  r.rect(3, 3, W - 6, H - 6, '#5a4a9a')
+  r.rect(4, 4, W - 8, H - 8, (x, y) => (y % 2 === 0 ? '#120f2b' : '#151233'))
+  r.text('GITHUB HIGH SCORE', 10, 8, C.gold)
+  r.rect(10, 15, tw('GITHUB HIGH SCORE'), 1, '#5a4a9a')
+  const fmt = n => Number(n || 0).toLocaleString('en-US')
+  const rows = [
+    ['STARS EARNED', data.stars],
+    ['COMMITS (LAST YEAR)', data.commits],
+    ['PULL REQUESTS', data.prs],
+    ['ISSUES', data.issues],
+    ['CODE REVIEWS', data.reviews],
+    ['CONTRIBUTED TO', data.contributedTo],
+    ['FOLLOWERS', data.followers],
+  ]
+  const colR = 150
+  rows.forEach(([label, value], i) => {
+    const y = 19 + i * 7
+    r.text(label, 10, y, C.text)
+    const v = fmt(value)
+    const vx = colR - tw(v)
+    for (let x = 10 + tw(label) + 3; x < vx - 3; x += 2) r.set(x, y + 4, '#5a4a9a')
+    r.text(v, vx, y, C.teal)
+  })
+  const { level, percentile } = githubRank(data)
+  const cx = 194, cy = 38, R0 = 17, R1 = 20
+  const lit = Math.max(0, Math.min(1, (100 - percentile) / 100))
+  const ring = Array.from({ length: 10 }, () => L())
+  for (let y = -R1; y <= R1; y++) for (let x = -R1; x <= R1; x++) {
+    const d = Math.hypot(x, y)
+    if (d < R0 - 0.5 || d > R1 + 0.4) continue
+    const a = ((Math.atan2(x, -y) / (2 * Math.PI)) + 1) % 1
+    if (a <= lit) ring[Math.min(9, Math.floor((a / lit) * 10))].set(cx + x, cy + y, d > R1 - 1 ? '#ff8fc0' : C.pink)
+    else r.set(cx + x, cy + y, '#2a2350')
+  }
+  const lvW = tw(level, F5, 2)
+  const letter = L().text(level, cx - Math.floor(lvW / 2), cy - 7, C.gold, F5, 2)
+  const top = `TOP ${Math.max(1, Math.round(percentile))}%`
+  r.text(top, cx - Math.floor(tw(top) / 2), cy + R1 + 4, C.dim)
+  const defs = '<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter>'
+  const css = [
+    ...ring.map((_, k) => `.rg${k}{animation:on .3s steps(1) ${(0.4 + k * 0.12).toFixed(2)}s both}`),
+    `@keyframes on{0%{opacity:0}100%{opacity:1}}`,
+    `.lv{animation:lv 4s steps(1) 1.8s infinite both}@keyframes lv{0%{opacity:1}2%{opacity:.2}4%{opacity:1}6%{opacity:.2}8%{opacity:1}}`,
+  ].join('\n')
+  const body = r.svg() + ring.map((l, k) => l.svg(`class="rg${k}"`)).join('') + `<g class="lv"><g filter="url(#glow)" opacity=".8">${letter.svg()}</g>${letter.svg()}</g>`
+  return doc(W, H, 4, `GitHub rank ${level} (top ${Math.round(percentile)}%): ${fmt(data.stars)} stars, ${fmt(data.commits)} commits in the last year, ${fmt(data.prs)} pull requests, ${fmt(data.issues)} issues, ${fmt(data.reviews)} reviews, contributed to ${fmt(data.contributedTo)} repos, ${fmt(data.followers)} followers.`, defs, css, body)
+}
+
 const MAKERS = {
   'icon.svg': () => icon(),
-  'tower.svg': () => tower(),
+  'tower.svg': scene => tower(scene),
   'about.svg': () => about(),
+  'stats.svg': () => stats(),
   'btn-portfolio.svg': () => button('PORTFOLIO', ICONS.globe, '#ffc65c', '#c98a2a'),
   'btn-linkedin.svg': () => button('LINKEDIN', ICONS.linkedin, '#5fe3c8', '#2fa892'),
   'btn-email.svg': () => button('EMAIL', ICONS.mail, '#ff8fb8', '#c95a86'),
@@ -891,13 +1120,13 @@ const MAKERS = {
 }
 
 export const NAMES = Object.keys(MAKERS)
-export const LIVE = new Set(['tower.svg', ...NAMES.filter(n => n.startsWith('card-'))])
+export const LIVE = new Set(['tower.svg', 'stats.svg', ...NAMES.filter(n => n.startsWith('card-'))])
 
-export function render(name, d) {
+export function render(name, d, scene = sceneAt()) {
   const make = MAKERS[name]
   if (!make) return null
   data = d
-  const svg = make()
+  const svg = make(scene)
   if (!svg.startsWith('<svg') || !svg.trimEnd().endsWith('</svg>')) throw new Error(`bad svg ${name}`)
   return svg
 }

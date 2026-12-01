@@ -5,7 +5,11 @@ import { dirname, join } from 'node:path'
 const login = 'MarvelCollin'
 const query = `query($login:String!,$after:String){user(login:$login){
   followers{totalCount}
-  contributionsCollection{contributionCalendar{totalContributions}}
+  contributionsCollection{totalCommitContributions restrictedContributionsCount totalPullRequestReviewContributions contributionCalendar{totalContributions}}
+  pullRequests(first:1){totalCount}
+  openIssues:issues(states:OPEN){totalCount}
+  closedIssues:issues(states:CLOSED){totalCount}
+  repositoriesContributedTo(first:1,contributionTypes:[COMMIT,ISSUE,PULL_REQUEST,REPOSITORY]){totalCount}
   repositories(ownerAffiliations:OWNER,privacy:PUBLIC,isFork:false,first:100,after:$after){
     totalCount pageInfo{hasNextPage endCursor} nodes{name stargazerCount}
   }
@@ -39,6 +43,11 @@ export async function fetchData(token) {
     repos: user.repositories.totalCount,
     stars: repos.reduce((n, r) => n + r.stargazerCount, 0),
     followers: user.followers.totalCount,
+    commits: user.contributionsCollection.totalCommitContributions + user.contributionsCollection.restrictedContributionsCount,
+    prs: user.pullRequests.totalCount,
+    issues: user.openIssues.totalCount + user.closedIssues.totalCount,
+    reviews: user.contributionsCollection.totalPullRequestReviewContributions,
+    contributedTo: user.repositoriesContributedTo.totalCount,
     repoStars: Object.fromEntries(repos.map(r => [r.name, r.stargazerCount])),
     updated: new Date().toISOString().slice(0, 10),
   }

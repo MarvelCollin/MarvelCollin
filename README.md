@@ -1,12 +1,14 @@
 <div align="center">
 
-<img src="https://marvelcollin-readme.vercel.app/api/tower.svg" width="100%" alt="Pixel art night scene of a building. A neon sign on the roof reads Marvel Collin, fullstack engineer. Inside: a desk floor, a server room with the tech stack and live GitHub stats, and an arcade with three game cabinets." />
+<a href="https://marvelcollin.com"><img src="https://marvelcollin-readme.vercel.app/api/tower.svg" width="100%" alt="Pixel art building that follows Jakarta time and weather. A neon sign on the roof reads Marvel Collin, marvelcollin.com. Inside: a desk with a sleeping cat, a server room with the tech stack and live GitHub stats, and an arcade." /></a>
 
-<img src="https://marvelcollin-readme.vercel.app/api/about.svg" width="100%" alt="Hey, I'm Collin. Fullstack engineer at a campus software lab and a freelancer for clients in 3 countries, building web apps, AI tools and MCP servers." />
+<img src="https://marvelcollin-readme.vercel.app/api/about.svg" width="100%" alt="Hey, I'm Collin! Nice to meet you, let's connect! :3" />
 
 <a href="https://marvelcollin.com"><img src="https://marvelcollin-readme.vercel.app/api/btn-portfolio.svg" width="31%" alt="Portfolio" /></a>
 <a href="https://www.linkedin.com/in/marvel-collin-0244a21ba/"><img src="https://marvelcollin-readme.vercel.app/api/btn-linkedin.svg" width="31%" alt="LinkedIn" /></a>
-<a href="mailto:marvelcollin7@gmail.com"><img src="https://marvelcollin-readme.vercel.app/api/btn-email.svg" width="31%" alt="Email" /></a>
+<a href="mailto:marvelcollin7@outlook.com"><img src="https://marvelcollin-readme.vercel.app/api/btn-email.svg" width="31%" alt="Email" /></a>
+
+<img src="https://marvelcollin-readme.vercel.app/api/stats.svg" width="100%" alt="My GitHub rank and stats: stars, commits, pull requests, issues, reviews, repos contributed to and followers" />
 
 <a href="https://github.com/MarvelCollin/tetriMosuV"><img src="https://marvelcollin-readme.vercel.app/api/card-tetrimosuv.svg" width="49%" alt="tetriMosuV: 3D Tetris meets osu!, playable in the browser" /></a>
 <a href="https://github.com/MarvelCollin/ClaudeDeck"><img src="https://marvelcollin-readme.vercel.app/api/card-claudedeck.svg" width="49%" alt="ClaudeDeck: switch Claude accounts and watch live usage" /></a>
