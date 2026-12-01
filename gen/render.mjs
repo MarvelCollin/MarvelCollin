@@ -1,3 +1,4 @@
+import { deflateSync } from 'node:zlib'
 let data = {}
 
 const F3 = { w: 3, h: 5, g: {
@@ -130,15 +131,187 @@ class Layer {
       byColor.get(r.c).push(`M${r.x} ${r.y}h${r.w}v${r.h}h-${r.w}z`)
     }
     const paths = [...byColor].map(([c, d]) => `<path fill="${c}" d="${d.join('')}"/>`).join('')
-    return `<g${attrs ? ' ' + attrs : ''}>${paths}</g>`
+    const out = `<g${attrs ? ' ' + attrs : ''}>${paths}</g>`
+    if (!attrs) STATIC.set(out, this)
+    return out
   }
 }
 
 const tw = (s, f = F3, k = 1) => s.length * (f.w + 1) * k - k
 const L = () => new Layer()
 
+const STATIC = new Map()
+
+const CRC = Array.from({ length: 256 }, (_, n) => {
+  let c = n
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+  return c >>> 0
+})
+
+function crc32(buf) {
+  let c = 0xffffffff
+  for (const b of buf) c = CRC[(c ^ b) & 0xff] ^ (c >>> 8)
+  return (c ^ 0xffffffff) >>> 0
+}
+
+function chunk(type, data) {
+  const len = Buffer.alloc(4)
+  len.writeUInt32BE(data.length)
+  const body = Buffer.concat([Buffer.from(type, 'ascii'), data])
+  const crc = Buffer.alloc(4)
+  crc.writeUInt32BE(crc32(body))
+  return Buffer.concat([len, body, crc])
+}
+
+function encodePng(w, h, rgba) {
+  const raw = Buffer.alloc((w * 4 + 1) * h)
+  for (let y = 0; y < h; y++) rgba.copy(raw, y * (w * 4 + 1) + 1, y * w * 4, (y + 1) * w * 4)
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(w, 0)
+  ihdr.writeUInt32BE(h, 4)
+  ihdr.set([8, 6, 0, 0, 0], 8)
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))])
+}
+
+function parseColor(c) {
+  let h = c.slice(1)
+  if (h.length <= 4) h = [...h].map(ch => ch + ch).join('')
+  const n = parseInt(h.slice(0, 6), 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255, h.length === 8 ? parseInt(h.slice(6, 8), 16) : 255]
+}
+
+function rasterize(layers, W, H) {
+  const px = new Uint8ClampedArray(W * H * 4)
+  let minX = W, minY = H, maxX = -1, maxY = -1
+  for (const layer of layers) for (const [y, row] of layer.rows) {
+    if (y < 0 || y >= H) continue
+    for (const [x, c] of row) {
+      if (x < 0 || x >= W) continue
+      const [r, g, b, a] = parseColor(c)
+      if (!a) continue
+      const i = (y * W + x) * 4, sa = a / 255, da = px[i + 3] / 255, oa = sa + da * (1 - sa)
+      px[i] = (r * sa + px[i] * da * (1 - sa)) / oa
+      px[i + 1] = (g * sa + px[i + 1] * da * (1 - sa)) / oa
+      px[i + 2] = (b * sa + px[i + 2] * da * (1 - sa)) / oa
+      px[i + 3] = oa * 255
+      if (x < minX) minX = x
+      if (x > maxX) maxX = x
+      if (y < minY) minY = y
+      if (y > maxY) maxY = y
+    }
+  }
+  if (maxX < 0) return ''
+  const w = maxX - minX + 1, h = maxY - minY + 1
+  const crop = Buffer.alloc(w * h * 4)
+  for (let y = 0; y < h; y++) crop.set(px.subarray(((minY + y) * W + minX) * 4, ((minY + y) * W + minX + w) * 4), y * w * 4)
+  return `<image x="${minX}" y="${minY}" width="${w}" height="${h}" style="image-rendering:crisp-edges;image-rendering:pixelated" href="data:image/png;base64,${encodePng(w, h, crop).toString('base64')}"/>`
+}
+
+function compose(parts, W, H) {
+  const out = []
+  let run = []
+  const flush = () => { if (run.length) out.push(rasterize(run, W, H)); run = [] }
+  for (const part of parts) {
+    const layer = STATIC.get(part)
+    if (layer) run.push(layer)
+    else { flush(); out.push(part) }
+  }
+  flush()
+  return out.join('')
+}
+
+function bloom(layer, color, radius = 2) {
+  const glow = L()
+  const near = [[1, '66'], [2, '2a']]
+  for (const [y, row] of layer.rows) for (const x of row.keys()) {
+    for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
+      const d = Math.max(Math.abs(dx), Math.abs(dy))
+      if (!d || layer.get(x + dx, y + dy)) continue
+      const alpha = near.find(([r]) => r === d)?.[1]
+      const prev = glow.get(x + dx, y + dy)
+      if (alpha && (!prev || prev.slice(7) < alpha)) glow.set(x + dx, y + dy, color + alpha)
+    }
+  }
+  return glow
+}
+
+
+const TICK = 1 / 16
+
+function quantizeCss(css, T = TICK) {
+  const snap = (v, g) => Math.round(v / g) * g
+  const num = v => +v.toFixed(4)
+  const uses = new Map()
+  const note = (name, dur, n) => {
+    if (!uses.has(name)) uses.set(name, { durs: new Set(), whole: false, stepped: false })
+    const u = uses.get(name)
+    u.durs.add(num(dur))
+    if (n > 1) u.whole = true
+    if (n > 0) u.stepped = true
+  }
+  css = css.replace(/animation:([^;}]+)/g, (m, value) => {
+    if (/^\s*none/.test(value)) return m
+    const list = value.split(',').map(item => {
+      const toks = item.trim().split(/\s+/)
+      const timeIdx = toks.map((t, i) => (/^-?[\d.]+s$/.test(t) ? i : -1)).filter(i => i >= 0)
+      if (!timeIdx.length) return item.trim()
+      let dur = parseFloat(toks[timeIdx[0]])
+      const stepsTok = toks.find(t => /^steps\(\d+\)$/.test(t))
+      const n = stepsTok ? parseInt(stepsTok.slice(6), 10) : 0
+      dur = n > 1 ? Math.max(T, snap(dur / n, T)) * n : Math.max(2 * T, snap(dur, 2 * T))
+      toks[timeIdx[0]] = `${num(dur)}s`
+      if (timeIdx[1] !== undefined) toks[timeIdx[1]] = `${num(snap(parseFloat(toks[timeIdx[1]]), T))}s`
+      note(toks[0], dur, n)
+      return toks.join(' ')
+    })
+    return `animation:${list.join(',')}`
+  })
+  css = css.replace(/animation-delay:(-?[\d.]+)s/g, (m, v) => `animation-delay:${num(snap(parseFloat(v), T))}s`)
+  css = css.replace(/@keyframes ([\w-]+)\{((?:[^{}]*\{[^{}]*\})*)\}/g, (m, name, inner) => {
+    const use = uses.get(name)
+    if (!use || use.durs.size !== 1 || use.whole) return m
+    const D = [...use.durs][0]
+    const frames = []
+    for (const f of inner.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const body = f[2]
+      for (const sel of f[1].split(',')) {
+        const s = sel.trim()
+        const p = s === 'from' ? 0 : s === 'to' ? 100 : parseFloat(s)
+        frames.push({ p, body })
+      }
+    }
+    frames.sort((a, b) => a.p - b.p)
+    let prev = -1
+    for (const f of frames) {
+      let t = snap((f.p / 100) * D, T)
+      if (t <= prev && f.p > 0) t = prev + T
+      if (t > D) t = D
+      f.t = t
+      prev = t
+    }
+    const strip = b => b.replace(/;?animation-timing-function:[^;}]+/g, '')
+    for (let i = 0; i < frames.length; i++) {
+      const f = frames[i], next = frames[i + 1]
+      if (!next) continue
+      const N = Math.max(1, Math.round((next.t - f.t) / T))
+      const stepMatch = f.body.match(/animation-timing-function:steps\((\d+)\)/)
+      const differs = strip(f.body) !== strip(next.body)
+      if (stepMatch) {
+        const k = parseInt(stepMatch[1], 10)
+        const divisors = Array.from({ length: N }, (_, j) => j + 1).filter(d => N % d === 0)
+        const best = divisors.reduce((a, b) => (Math.abs(b - k) < Math.abs(a - k) ? b : a), 1)
+        f.body = f.body.replace(/animation-timing-function:steps\(\d+\)/, `animation-timing-function:steps(${best})`)
+      } else if (differs && !use.stepped) {
+        f.body = `${strip(f.body)};animation-timing-function:steps(${N})`
+      }
+    }
+    return `@keyframes ${name}{${frames.map(f => `${num((f.t / D) * 100)}%{${f.body}}`).join('')}}`
+  })
+  return css
+}
+
 function doc(w, h, scale, title, defs, css, body) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w * scale}" height="${h * scale}" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" role="img" aria-label="${title}"><title>${title}</title><defs>${defs}</defs><style>${css}
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w * scale}" height="${h * scale}" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" role="img" aria-label="${title}"><title>${title}</title><defs>${defs}</defs><style>${quantizeCss(css)}
 @media (prefers-reduced-motion: reduce){*{animation:none!important}}</style>${body}</svg>\n`
 }
 
@@ -431,8 +604,6 @@ function tower(scene = { phase: 'night', rain: false }) {
   rig.text(sub, subX, board.y + 3, C.tealOff)
   body.push(rig.svg())
 
-  defs.push('<filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.4"/></filter>')
-  defs.push('<filter id="glow2" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.2"/></filter>')
   tubes.forEach((t, i) => {
     if (!t) return
     const lit = L()
@@ -440,13 +611,13 @@ function tower(scene = { phase: 'night', rain: false }) {
     t.core.forEach(([x, y]) => lit.set(x, y, '#ffc9e0'))
     const halo = L()
     ;[...t.edge, ...t.core].forEach(([x, y]) => halo.set(x, y, '#ff5fa2'))
-    body.push(`<g class="n n${i}"><g filter="url(#glow)" opacity=".9">${halo.svg()}</g>${lit.svg()}</g>`)
+    body.push(`<g class="n n${i}">${bloom(lit, '#ff5fa2').svg()}${lit.svg()}</g>`)
     css.push(`.n${i}{animation:on .9s steps(1) ${(0.3 + i * 0.11).toFixed(2)}s both${i === 3 ? ',flick 7s steps(1) 4s infinite' : ''}${i === 10 ? ',flick 9.5s steps(1) 6s infinite' : ''}}`)
   })
   css.push(`@keyframes on{0%{opacity:0}25%{opacity:1}35%{opacity:.15}55%{opacity:1}100%{opacity:1}}
 @keyframes flick{0%{opacity:1}88%{opacity:1}89%{opacity:.1}91%{opacity:1}93%{opacity:.1}94%{opacity:1}}`)
   const subOn = L().text(sub, subX, board.y + 3, C.teal)
-  body.push(`<g class="subOn"><g filter="url(#glow2)" opacity=".8">${subOn.svg()}</g>${subOn.svg()}</g>`)
+  body.push(`<g class="subOn">${bloom(subOn, '#47f0d8', 1).svg()}${subOn.svg()}</g>`)
   css.push('.subOn{animation:on 1s steps(1) 2s both}')
   const chev = [0, 1, 2].map(k => L().text('>', subX - 18 + k * 5, board.y + 3, C.gold).svg(`class="ch ch${k}"`))
   body.push(...chev)
@@ -492,14 +663,14 @@ function tower(scene = { phase: 'night', rain: false }) {
     const l = L().text(t, rpx, b2.y + 3, col)
     if (i < roleParts.length - 1) l.text('·', rpx + (t.length + 1) * 4, b2.y + 3, '#8f86cf')
     rpx += (t.length + 3) * 4
-    return `<g class="role role${i}"><g filter="url(#glow2)" opacity=".85">${l.svg()}</g>${l.svg()}</g>`
+    return `<g class="role role${i}">${bloom(l, col, 1).svg()}${l.svg()}</g>`
   })
   body.push(...roleLit, ...chipLit)
   css.push(`.role{animation:on 1s steps(1) both}.role0{animation-delay:2.6s}.role1{animation-delay:3s}.role2{animation-delay:3.4s}
 .chip{opacity:.25;animation:chip 3s steps(1) infinite}${STACK.map((_, i) => `.chip${i}{animation-delay:${(i * 0.3).toFixed(1)}s}`).join('')}
 @keyframes chip{0%{opacity:1}20%{opacity:.25}}`)
   const beacon = L().rect(mach.x + 12, 46, 3, 2, C.red)
-  body.push(`<g class="beacon"><g filter="url(#glow)">${beacon.svg()}</g>${beacon.svg()}</g>`)
+  body.push(`<g class="beacon">${bloom(beacon, '#ff4d5e').svg()}${beacon.svg()}</g>`)
   css.push('.beacon{animation:beacon 1.6s steps(1) infinite}@keyframes beacon{0%{opacity:1}50%{opacity:.1}}')
 
   const cat = { x: 35, y: 92 }
@@ -980,7 +1151,7 @@ function tower(scene = { phase: 'night', rain: false }) {
     css.push(`.by0{opacity:0;animation:by0 48s steps(1) infinite}@keyframes by0{${win([[25.2, 25.6], [27, 29]])}}
 .by1{opacity:0;animation:by1 48s steps(1) infinite}@keyframes by1{${win([[25.6, 27]])}}
 .by2{opacity:0;animation:by2 48s steps(1) infinite}@keyframes by2{${win([[29, 31]])}}
-.can{opacity:0;animation:can 48s infinite}@keyframes can{0%{opacity:0;transform:translateY(0)}${T40b(27)}%{opacity:1;transform:translateY(0);animation-timing-function:steps(3)}${T40b(28.4)}%{opacity:1;transform:translateY(3px)}${T40b(28.5)}%{opacity:0;transform:translateY(3px)}100%{opacity:0;transform:translateY(3px)}}
+.can{opacity:0;animation:can 48s infinite}@keyframes can{0%{opacity:0;transform:translateY(0);animation-timing-function:steps(1)}${T40b(27)}%{opacity:1;transform:translateY(0);animation-timing-function:steps(3)}${T40b(28.4)}%{opacity:1;transform:translateY(3px)}${T40b(28.5)}%{opacity:0;transform:translateY(3px)}100%{opacity:0;transform:translateY(3px)}}
 .slot{opacity:0;animation:slot 48s steps(1) infinite}@keyframes slot{${win([[28.4, 29]])}}
 .player{opacity:0;animation:player 48s steps(1) infinite}@keyframes player{${win([[wk ? 26 : 32.2, 36.4]])}}
 .walk1{animation:walk1 48s infinite}@keyframes walk1{${path1.map(([t, v, to]) => `${T40b(t)}%{transform:translateX(${v}px)${to !== undefined ? `;${st(v, to)}` : ''}}`).join('')}100%{transform:translateX(${W1.car}px)}}
@@ -1171,9 +1342,9 @@ function tower(scene = { phase: 'night', rain: false }) {
     const ff = [[22, 86], [30, 82], [44, 90], [52, 84], [6, 262], [16, 270], [10, 280], [228 + 4, 270]]
     ff.forEach(([x, y], i) => {
       skyX.push(L().set(x, y, '#d6ff6a').svg(`class="ff ff${i}"`))
-      css.push(`.ff${i}{animation:ffly ${2 + (i % 3) * 0.7}s ${(i * 0.37).toFixed(2)}s infinite}`)
+      css.push(`.ff${i}{animation:ffly ${2 + (i % 3) * 0.75}s steps(1) ${(i * 0.375).toFixed(3)}s infinite}`)
     })
-    css.push('@keyframes ffly{0%{opacity:.1;transform:translate(0,0)}30%{opacity:1;transform:translate(1px,-1px)}60%{opacity:.3;transform:translate(2px,0)}100%{opacity:.1;transform:translate(0,0)}}')
+    css.push('@keyframes ffly{0%{opacity:.1;transform:translate(0,0)}25%{opacity:.6;transform:translate(1px,0)}50%{opacity:1;transform:translate(1px,-1px)}75%{opacity:.4;transform:translate(2px,0)}}')
   }
 
   if (ev === 'christmas') {
@@ -1241,7 +1412,7 @@ function tower(scene = { phase: 'night', rain: false }) {
     css.push('.pour{animation:pour .6s steps(12) infinite}@keyframes pour{from{transform:translateY(0)}to{transform:translateY(48px)}}')
   }
   const when = { night: 'night', dusk: 'dusk', day: 'daytime' }[scene.phase]
-  return doc(W, H, 4, `Pixel art ${when}${wet ? ', rainy' : ''} scene of a building. A neon sign on the roof reads Marvel Collin, marvelcollin.com, fullstack developer, AI engineer and DevOps. Inside: a desk floor with a sleeping cat, a server room listing the tech stack with live GitHub stats, and an arcade with three game cabinets.`, defs.join(''), css.join('\n'), body.join(''))
+  return doc(W, H, 4, `Pixel art ${when}${wet ? ', rainy' : ''} scene of a building. A neon sign on the roof reads Marvel Collin, marvelcollin.com, fullstack developer, AI engineer and DevOps. Inside: a desk floor with a sleeping cat, a server room listing the tech stack with live GitHub stats, and an arcade with three game cabinets.`, defs.join(''), css.join('\n'), compose(body, W, H))
 }
 
 function about() {
@@ -1289,11 +1460,11 @@ function about() {
   const covers = []
   const typeCss = []
   const CYCLE = 30
-  let t = 0.6
+  let t = 0.625
   lines.forEach(([s, c], i) => {
     const y = 20 + i * 10
     txt.text(s, tx, y, c)
-    const dur = s.length * 0.035
+    const dur = s.length * TICK
     covers.push(`<rect class="cv${i}" x="${tx - 1}" y="${y - 1}" width="${W - tx}" height="7" fill="#151233"/>`)
     const a = ((t / CYCLE) * 100).toFixed(2), b = (((t + dur) / CYCLE) * 100).toFixed(2)
     typeCss.push(`.cv${i}{animation:type${i} ${CYCLE}s infinite}@keyframes type${i}{0%{transform:translateX(0)}${a}%{transform:translateX(0);animation-timing-function:steps(${s.length})}${b}%{transform:translateX(${s.length * 4}px)}97%{transform:translateX(${s.length * 4}px);animation-timing-function:steps(1)}100%{transform:translateX(0)}}`)
@@ -1304,7 +1475,7 @@ function about() {
   const css = `${typeCss.join('')}
 .arrow{animation:arrow 1s steps(1) ${t.toFixed(2)}s infinite both}@keyframes arrow{0%{opacity:1;transform:translateY(0)}50%{opacity:1;transform:translateY(1px)}}
 .blink{opacity:0;animation:eye 4.5s steps(1) 1s infinite}@keyframes eye{0%{opacity:0}92%{opacity:1}96%{opacity:0}}`
-  const body = r.svg() + shine.svg() + blink.svg('class="blink"') + `<g clip-path="url(#tclip)">${txt.svg()}${covers.join('')}</g>` + arrow.svg('class="arrow"')
+  const body = compose([r.svg(), shine.svg()], W, H) + blink.svg('class="blink"') + `<g clip-path="url(#tclip)">${txt.svg()}${covers.join('')}</g>` + arrow.svg('class="arrow"')
   return doc(W, H, 4, "Hey, I'm Collin! Nice to meet you, let's connect! :3", defs, css, body)
 }
 
@@ -1323,7 +1494,7 @@ function button(label, icon, face, shade) {
   const defs = `<clipPath id="bclip"><rect x="1" y="1" width="${W - 2}" height="${H - 4}"/></clipPath>`
   const css = `.sh{opacity:.35;animation:sh 5s steps(45) ${(label.length % 3) * 0.7}s infinite}@keyframes sh{0%{transform:translateX(0)}30%{transform:translateX(${W + 14}px)}100%{transform:translateX(${W + 14}px)}}`
   const ptr = pointer(x0 + iw + 4 + lw - 6, 10, 'bp', 1 + (label.length % 3) * 0.8)
-  return doc(W, H, 4, label, defs, `${css}\n${ptr.css}`, r.svg() + `<g clip-path="url(#bclip)">${sheen.svg('class="sh"')}</g>` + ptr.svg)
+  return doc(W, H, 4, label, defs, `${css}\n${ptr.css}`, compose([r.svg()], W, H) + `<g clip-path="url(#bclip)">${sheen.svg('class="sh"')}</g>` + ptr.svg)
 }
 
 const ICONS = {
@@ -1358,11 +1529,7 @@ function card(p, i) {
   r.rect(lb.x + lb.w - 14 - tw(st), lb.y + 13, tw(st) + 11, 7, '#00000055')
   r.sprite(lb.x + lb.w - 12 - tw(st), lb.y + 14, ['..#..', '.###.', '#####', '.###.', '.#.#.'], { '#': C.gold })
   r.text(st, lb.x + lb.w - 5 - tw(st), lb.y + 14, C.gold)
-  const sheen = L()
-  for (let y = 0; y < H; y++) for (let k = 0; k < 4; k++) sheen.set(-20 + k + Math.floor((H - y) / 2), y, '#ffffff')
-  const defs = `<clipPath id="cclip"><rect x="1" y="1" width="${W - 2}" height="${H - 8}"/></clipPath>`
-  const css = `.sh{opacity:.18;animation:sh 7s steps(70) ${(i * 1.1).toFixed(1)}s infinite}@keyframes sh{0%{transform:translateX(0)}25%{transform:translateX(${W + 40}px)}100%{transform:translateX(${W + 40}px)}}`
-  return doc(W, H, 4, `${p.title}: ${p.desc.join(' ').toLowerCase()}`, defs, css, r.svg() + `<g clip-path="url(#cclip)">${sheen.svg('class="sh"')}</g>`)
+  return doc(W, H, 4, `${p.title}: ${p.desc.join(' ').toLowerCase()}`, '', '', compose([r.svg()], W, H))
 }
 
 const PROJECTS = [
@@ -1413,8 +1580,8 @@ function icon() {
   const glyph = L().text('M', 8, 6, C.pink, F5, 3)
   const core = L()
   F5.g.M.split('/').forEach((row, j) => [...row].forEach((bit, k) => { if (bit === '#') core.set(9 + k * 3, 7 + j * 3, '#ffd3e7') }))
-  const body = r.svg() + `<g filter="url(#glow)" opacity=".9">${glyph.svg()}</g>` + glyph.svg() + core.svg()
-  return doc(W, W, 8, 'MC', '<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter>', '', body)
+  const body = compose([r.svg(), bloom(glyph, '#ff5fa2').svg(), glyph.svg(), core.svg()], W, W)
+  return doc(W, W, 8, 'MC', '', '', body)
 }
 
 export function githubRank({ commits = 0, prs = 0, issues = 0, reviews = 0, stars = 0, followers = 0 }) {
@@ -1469,13 +1636,13 @@ function stats() {
   const letter = L().text(level, cx - Math.floor(lvW / 2), cy - 7, C.gold, F5, 2)
   const top = `TOP ${Math.max(1, Math.round(percentile))}%`
   r.text(top, cx - Math.floor(tw(top) / 2), cy + R1 + 4, C.dim)
-  const defs = '<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter>'
+  const defs = ''
   const css = [
     ...ring.map((_, k) => `.rg${k}{animation:on .3s steps(1) ${(0.4 + k * 0.12).toFixed(2)}s both}`),
     `@keyframes on{0%{opacity:0}100%{opacity:1}}`,
     `.lv{animation:lv 4s steps(1) 1.8s infinite both}@keyframes lv{0%{opacity:1}2%{opacity:.2}4%{opacity:1}6%{opacity:.2}8%{opacity:1}}`,
   ].join('\n')
-  const body = r.svg() + ring.map((l, k) => l.svg(`class="rg${k}"`)).join('') + `<g class="lv"><g filter="url(#glow)" opacity=".8">${letter.svg()}</g>${letter.svg()}</g>`
+  const body = compose([r.svg()], W, H) + ring.map((l, k) => l.svg(`class="rg${k}"`)).join('') + `<g class="lv">${bloom(letter, '#ffd166').svg()}${letter.svg()}</g>`
   return doc(W, H, 4, `GitHub rank ${level} (top ${Math.round(percentile)}%): ${fmt(data.stars)} stars, ${fmt(data.commits)} commits in the last year, ${fmt(data.prs)} pull requests, ${fmt(data.issues)} issues, contributed to ${fmt(data.contributedTo)} repos, ${fmt(data.followers)} followers.`, defs, css, body)
 }
 
@@ -1545,7 +1712,7 @@ function graph() {
     hl.rect(x - 2, y - 2, 5, 5, '#fff4d6').rect(x - 1, y - 1, 3, 3, C.gold)
     return `<g class="day"><title>${date}: ${c} contributions</title><rect x="${x - Math.floor(colW / 2)}" y="${box.y - 4}" width="${colW}" height="${box.h + 8}" fill="transparent" pointer-events="all"/>${hl.svg('class="hl"')}${tip.svg('class="tip"')}</g>`
   }).join('')
-  const body = r.svg() + segs.map((l, k) => l.svg(`class="s${k}"`)).join('') + ping.svg('class="ping"') + hover
+  const body = compose([r.svg()], W, H) + segs.map((l, k) => l.svg(`class="s${k}"`)).join('') + ping.svg('class="ping"') + hover
   const defs = ''
   return doc(W, H, 4, `Pixel line graph of my GitHub contributions over the last 31 days, ${total} in total.`, defs, css, body)
 }
@@ -1575,7 +1742,7 @@ function visits() {
   const roll = L().text(prev, last.x + 2, last.y + 3, '#fff4d6', F5, 1).text(cur, last.x + 2, last.y + 15, C.gold, F5, 1)
   const defs = `<clipPath id="vclip"><rect x="${last.x + 1}" y="${last.y + 1}" width="6" height="10"/></clipPath>`
   const css = '.roll{animation:roll .6s steps(6) .6s both}@keyframes roll{from{transform:translateY(0)}to{transform:translateY(-12px)}}'
-  const body = r.svg() + `<g clip-path="url(#vclip)"><g class="roll">${roll.svg()}</g></g>` + L().rect(last.x + 1, last.y + 6, 6, 1, '#00000080').svg()
+  const body = compose([r.svg()], W, H) + `<g clip-path="url(#vclip)"><g class="roll">${roll.svg()}</g></g>` + L().rect(last.x + 1, last.y + 6, 6, 1, '#00000080').svg()
   return doc(W, H, 4, n === null ? 'Profile visitors' : `${n.toLocaleString('en-US')} profile visitors`, defs, css, body)
 }
 
@@ -1597,6 +1764,7 @@ export const LIVE = new Set(['tower.svg', 'stats.svg', 'graph.svg', ...NAMES.fil
 
 export function render(name, d, scene = sceneAt()) {
   if (!Object.hasOwn(MAKERS, name)) return null
+  STATIC.clear()
   const make = MAKERS[name]
   data = d
   const svg = make(scene)
