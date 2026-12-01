@@ -867,7 +867,21 @@ const PROJECTS = [
   },
 ]
 
+function icon() {
+  const W = 32
+  const r = L()
+  r.rect(2, 0, W - 4, W, C.ink).rect(0, 2, W, W - 4, C.ink).rect(1, 1, W - 2, W - 2, C.ink)
+  r.rect(1, 1, W - 2, W - 2, (x, y) => (dith(x, y, Math.max(0, (y - 14) / 26)) ? '#2e1f66' : '#120f35'))
+  for (const [x, y] of [[5, 5], [26, 4], [22, 9], [7, 25], [27, 22]]) r.set(x, y, '#fff4d6')
+  const glyph = L().text('M', 8, 6, C.pink, F5, 3)
+  const core = L()
+  F5.g.M.split('/').forEach((row, j) => [...row].forEach((bit, k) => { if (bit === '#') core.set(9 + k * 3, 7 + j * 3, '#ffd3e7') }))
+  const body = r.svg() + `<g filter="url(#glow)" opacity=".9">${glyph.svg()}</g>` + glyph.svg() + core.svg()
+  return doc(W, W, 8, 'MC', '<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter>', '', body)
+}
+
 const MAKERS = {
+  'icon.svg': () => icon(),
   'tower.svg': () => tower(),
   'about.svg': () => about(),
   'btn-portfolio.svg': () => button('PORTFOLIO', ICONS.globe, '#ffc65c', '#c98a2a'),
