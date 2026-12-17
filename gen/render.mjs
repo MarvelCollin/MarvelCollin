@@ -1045,7 +1045,7 @@ function tower(scene = { phase: 'night', rain: false }) {
     const cabs = [
       { x: 22, name: 'TETRIMOSUV', body: '#5a3fd6', dark: '#3e2a9e', light: '#7b62ff', mq: '#ff7ab6' },
       { x: 70, name: 'METALVLUG', body: '#2f8f6a', dark: '#1f6a4d', light: '#45b689', mq: '#ffd166' },
-      { x: 118, name: 'HIRE ME', body: '#c2475d', dark: '#8e3045', light: '#e06a80', mq: '#5fe3c8' },
+      { x: 118, name: 'QUIZLINGO', body: '#c2475d', dark: '#8e3045', light: '#e06a80', mq: '#5fe3c8' },
     ]
     const scr = []
     cabs.forEach(c => {
